@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { App } from './app.ts';
 import type { AssignmentConfig, Issue, ScenarioIR } from './contracts.ts';
 import { zodIssues } from './issues.ts';
+import { type AssignmentDefaults, BUILTIN_LIMITS, type LimitOverrides } from './limits.ts';
 import type { PluginDef } from './plugin.ts';
 import { resolvePlugin } from './plugin-resolver.ts';
 import { expandMatrix, normalizeScenario, parseScenarioFile } from './scenario.ts';
@@ -38,10 +39,14 @@ const regex = z.string().refine(
   { message: 'not a valid regular expression' },
 );
 
-const configSchema = z.strictObject({
+/**
+ * `defaults` replace the built-in defaults of the keys `assignment.yaml` leaves out (the settings file sits below the
+ * assignment in the precedence order); a key the assignment states always wins.
+ */
+const makeConfigSchema = (defaults: AssignmentDefaults = {}) => z.strictObject({
   name: z.string().min(1),
   max_points: z.number().nonnegative(),
-  locale: z.enum(['en', 'sk']).default('en'),
+  locale: z.enum(['en', 'sk']).default(defaults.locale ?? 'en'),
   build: z.looseObject({ type: z.string().min(1) }),
   binary: z.string().min(1).optional(),
   project_root_marker: z.string().min(1),
@@ -72,14 +77,16 @@ const configSchema = z.strictObject({
   template: z.string().min(1).optional(),
   limits: z
     .strictObject({
-      build_timeout_sec: z.number().positive().default(120),
-      run_timeout_sec: z.number().positive().default(10),
-      output_limit_bytes: positiveInt.default(1_048_576),
+      build_timeout_sec: z.number().positive().default(defaults.limits?.build_timeout_sec ?? BUILTIN_LIMITS.build_timeout_sec),
+      run_timeout_sec: z.number().positive().default(defaults.limits?.run_timeout_sec ?? BUILTIN_LIMITS.run_timeout_sec),
+      output_limit_bytes: positiveInt.default(defaults.limits?.output_limit_bytes ?? BUILTIN_LIMITS.output_limit_bytes),
+      screen_scrollback_lines: positiveInt.default(defaults.limits?.screen_scrollback_lines ?? BUILTIN_LIMITS.screen_scrollback_lines),
       unzip_max_bytes: positiveInt.default(524_288_000),
       unzip_max_files: positiveInt.default(20_000),
     })
     .prefault({}),
 });
+const configSchema = makeConfigSchema();
 
 // Compile-time proof that the schema yields the contract, in both directions. `exactOptionalPropertyTypes`
 // makes zod's `key?: T | undefined` differ from the contract's `key?: T`, so both sides are compared in a
@@ -96,9 +103,15 @@ type Contract = Relax<AssignmentConfig>;
 true satisfies [SchemaOutput] extends [Contract] ? true : false;
 true satisfies [Contract] extends [SchemaOutput] ? true : false;
 
-/** Zod schema of `assignment.yaml`; defaults are applied while parsing. */
-export function assignmentConfigSchema(): z.ZodType<AssignmentConfig> {
-  return configSchema as unknown as z.ZodType<AssignmentConfig>;
+/** Zod schema of `assignment.yaml`; defaults are applied while parsing (`defaults` replace the built-in ones). */
+export function assignmentConfigSchema(defaults?: AssignmentDefaults): z.ZodType<AssignmentConfig> {
+  return (defaults === undefined ? configSchema : makeConfigSchema(defaults)) as unknown as z.ZodType<AssignmentConfig>;
+}
+
+/** The assignment with `overrides` (the strongest layer: command line, dashboard form, API caller) applied to its limits. */
+export function withLimitOverrides(loaded: LoadedAssignment, overrides: LimitOverrides | undefined): LoadedAssignment {
+  if (overrides === undefined || Object.keys(overrides).length === 0) return loaded;
+  return { ...loaded, config: { ...loaded.config, limits: { ...loaded.config.limits, ...overrides } } };
 }
 
 function errorMessage(error: unknown): string {
@@ -110,11 +123,11 @@ function issue(path: string, message: string): Issue {
 }
 
 /** Placeholder config used when assignment.yaml is unusable; only ever returned together with errors. */
-function fallbackConfig(dir: string): AssignmentConfig {
+function fallbackConfig(dir: string, defaults: AssignmentDefaults = {}): AssignmentConfig {
   return {
     name: basename(dir),
     max_points: 0,
-    locale: 'en',
+    locale: defaults.locale ?? 'en',
     build: { type: '' },
     project_root_marker: '',
     project_root_depth: 2,
@@ -122,16 +135,15 @@ function fallbackConfig(dir: string): AssignmentConfig {
     plugins: [],
     preset: 'default',
     limits: {
-      build_timeout_sec: 120,
-      run_timeout_sec: 10,
-      output_limit_bytes: 1_048_576,
+      ...BUILTIN_LIMITS,
+      ...defaults.limits,
       unzip_max_bytes: 524_288_000,
       unzip_max_files: 20_000,
     },
   };
 }
 
-async function readConfig(dir: string, issues: Issue[]): Promise<AssignmentConfig | null> {
+async function readConfig(dir: string, issues: Issue[], defaults?: AssignmentDefaults): Promise<AssignmentConfig | null> {
   const root = `${CONFIG_FILE}#/`;
   let text: string;
   try {
@@ -150,7 +162,7 @@ async function readConfig(dir: string, issues: Issue[]): Promise<AssignmentConfi
     }
     return null;
   }
-  const parsed = assignmentConfigSchema().safeParse(doc.toJS());
+  const parsed = assignmentConfigSchema(defaults).safeParse(doc.toJS());
   if (!parsed.success) {
     issues.push(...zodIssues(parsed.error, root.slice(0, -1)));
     return null;
@@ -192,13 +204,18 @@ async function registerPlugin(app: App, def: PluginDef, options: unknown, path: 
  * Loads an assignment directory: config, plugins (preset first, then `opts.extraPlugins`, then the
  * `plugins` list) and scenarios. Never throws for content problems; they are returned in `issues`.
  */
-export async function loadAssignment(dir: string, opts: { extraPlugins?: PluginDef[] } = {}): Promise<LoadedAssignment> {
+export async function loadAssignment(
+  dir: string,
+  opts: { extraPlugins?: PluginDef[]; defaults?: AssignmentDefaults } = {},
+): Promise<LoadedAssignment> {
   const assignmentDir = resolve(dir);
   const issues: Issue[] = [];
   const app = new App(new App());
 
-  const config = await readConfig(assignmentDir, issues);
-  if (config === null) return { dir: assignmentDir, config: fallbackConfig(assignmentDir), app, scenarios: [], issues, configOk: false };
+  const config = await readConfig(assignmentDir, issues, opts.defaults);
+  if (config === null) {
+    return { dir: assignmentDir, config: fallbackConfig(assignmentDir, opts.defaults), app, scenarios: [], issues, configOk: false };
+  }
 
   if (config.preset === 'default') await registerPlugin(app, defaultPreset, undefined, `${CONFIG_FILE}#/preset`, issues);
   for (const [i, def] of (opts.extraPlugins ?? []).entries()) {

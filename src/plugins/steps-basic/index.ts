@@ -111,6 +111,8 @@ export const stepsBasic = fp(
           ...(params.stdin === undefined ? {} : { stdin: params.stdin }),
           timeoutMs: params.timeout === undefined ? ctx.limits.runTimeoutMs : Math.round(params.timeout * 1000),
           outputLimitBytes: ctx.limits.outputLimitBytes,
+          // Checks must see the end (the newest output) of a long output, so the program is not killed at the cap.
+          onOverflow: 'keep-tail',
         });
         if (result.spawnError !== undefined) throw new Error(`cannot start the program: ${result.spawnError}`);
         const record = {

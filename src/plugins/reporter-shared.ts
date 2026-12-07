@@ -29,6 +29,8 @@ export function publicResult(result: SubmissionResult, t: Translate): Submission
   const { kind, path } = result.source;
   return {
     ...result,
+    // Hook and cleanup errors are about the grader's machine (temp folders, plugin paths): the teacher keeps the detail.
+    warnings: result.warnings.map((w) => w.replace(/^(hook \S+ failed|cannot remove workdir|internal error while grading)[^]*/, '$1')),
     source: { path: basename(path), kind, root: null },
     scenarios: result.scenarios.map((s) => publicScenario(s, t)),
   };

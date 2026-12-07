@@ -100,6 +100,7 @@ async function sessionStep(ctx: ScenarioContext, params: SessionParams): Promise
       ...(env === undefined ? {} : { env }),
       ...(params.rows === undefined ? {} : { rows: params.rows }),
       ...(params.cols === undefined ? {} : { cols: params.cols }),
+      ...(ctx.limits.screenScrollbackLines === undefined ? {} : { scrollback: ctx.limits.screenScrollbackLines }),
     });
   } catch (e) {
     throw new Error(`cannot start the program: ${messageOf(e)}`);

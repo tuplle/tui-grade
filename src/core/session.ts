@@ -5,6 +5,7 @@ import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TuiTest } from '@microsoft/tui-test';
+import { DEFAULT_SCROLLBACK_LINES } from './limits.ts';
 import { livePtyRoots, minimalEnv, registerPtyRoot, unregisterPtyRoot } from './process.ts';
 import { killTree } from './proctree.ts';
 import { isShuttingDown } from './shutdown.ts';
@@ -52,6 +53,8 @@ export interface SessionOptions {
   env?: Record<string, string>;
   rows?: number;
   cols?: number;
+  /** Rows of scrollback to keep (default `DEFAULT_SCROLLBACK_LINES`); the oldest rows are dropped first. */
+  scrollback?: number;
 }
 export interface ExitState {
   exited: boolean;
@@ -91,13 +94,14 @@ export class SessionHandle {
     this.#terminal = terminal;
     this.#pid = pid;
     this.#configPath = configPath;
-    this.#marker = new RegExp(`\\n*${wrapTolerant(`@${token}:`)}\\n?(\\d(?:\\n?\\d)*)\\n?@`);
+    // No leading `\n*` and no `\n+$` below: both are quadratic on a long run of blank lines.
+    this.#marker = new RegExp(`${wrapTolerant(`@${token}:`)}\\n?(\\d(?:\\n?\\d)*)\\n?@`);
   }
 
   static async start(program: string, args: string[], o: SessionOptions): Promise<SessionHandle> {
     if (isShuttingDown()) throw new Error('the grader is shutting down');
     const token = randomBytes(4).toString('hex');
-    const terminal = TuiTest.ephemeral('tui-grade');
+    const terminal = TuiTest.ephemeral('tui-grade', { profile: { scrollback: o.scrollback ?? DEFAULT_SCROLLBACK_LINES } });
     // tui-test merges `env` into the grader's own environment. The Node wrapper starts the program with exactly the
     // minimal environment, on every platform, and reports the exit code through the random marker.
     const configPath = join(o.cwd, `.tui-grade-session-${token}.json`);
@@ -188,7 +192,9 @@ export class SessionHandle {
       this.#exit = { exited: true, exitCode: Number((found[1] ?? '').replace(/\n/g, '')) };
       raw = raw.replace(this.#marker, '');
     }
-    this.#lastScreen = raw.replace(/\n+$/, '');
+    let end = raw.length; // the marker's own line break and the blank lines before it go with the trailing ones
+    while (end > 0 && raw[end - 1] === '\n') end -= 1;
+    this.#lastScreen = raw.slice(0, end);
     return this.#lastScreen;
   }
 

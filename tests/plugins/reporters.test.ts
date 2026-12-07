@@ -114,6 +114,21 @@ describe('publicResult paths and logs', () => {
     expect(input.source.root).toBe('/tmp/tui-grade-sub-x/proj'); // the input is not modified
     expect(JSON.stringify(out)).not.toContain('/home/teacher');
   });
+
+  it('keeps the detail of grader-side warnings (paths, plugin messages) out of the student result', () => {
+    const input = result('a', {
+      warnings: [
+        'skipped symlink: src/link', // about the student's own files: stays
+        "hook onReport failed: ENOENT '/home/teacher/assignment/x.js'",
+        'cannot remove workdir /tmp/tui-grade-sub-x: EBUSY',
+        'internal error while grading: boom in /home/teacher/plugin.js',
+      ],
+    });
+    const out = publicResult(input, createTranslate('en'));
+    expect(out.warnings).toEqual(['skipped symlink: src/link', 'hook onReport failed', 'cannot remove workdir', 'internal error while grading']);
+    expect(input.warnings).toHaveLength(4);
+    expect(input.warnings[1]).toContain('/home/teacher'); // the teacher-side result keeps everything
+  });
 });
 
 describe('json reporter', () => {

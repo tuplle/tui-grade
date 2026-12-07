@@ -1,5 +1,7 @@
 import { parseArgs } from 'node:util';
 import { rescoreRun } from '../../core/rescore.ts';
+import { assignmentDefaultsOf } from '../../core/settings.ts';
+import { loadCliSettings } from '../run-settings.ts';
 import { resolveUserPath } from '../../core/paths.ts';
 import { stripControl } from '../../core/text.ts';
 import { formatNumber } from '../../plugins/reporter-shared.ts';
@@ -28,9 +30,11 @@ export const rescoreCommand: Command = async (args, io) => {
 
   const cwd = io.cwd ?? process.cwd();
   const resolvedOut = resolveUserPath(outDir, cwd);
+  const settings = await loadCliSettings(io); // the stored locale sits below assignment.yaml, --locale above it
   const { results, issues } = await rescoreRun({
     assignmentDir: resolveUserPath(assignmentDir, cwd),
     outDir: resolvedOut,
+    defaults: assignmentDefaultsOf(settings),
     ...(values.manual === undefined ? {} : { manualFile: resolveUserPath(values.manual, cwd) }),
     ...(locale === undefined ? {} : { locale }),
   });

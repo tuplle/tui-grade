@@ -3,6 +3,50 @@
 All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses semantic versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- Checks now see the end of a long program output instead of its beginning. A `run` that prints more than
+  `limits.output_limit_bytes` is no longer killed with only the first bytes kept: it runs on and the last
+  `output_limit_bytes` are kept (the record is marked `truncated`). A `session` keeps up to 50 000 rows of scrollback
+  instead of the terminal library's ~10 000, and drops the oldest rows first.
+
+### Added
+
+- `limits.screen_scrollback_lines` (default `50000`) and `runProcess` option `onOverflow: 'kill' | 'keep-tail'`.
+- Persistent settings: `settings.json` in the data directory (next to the runs) holds the report locale, results folder,
+  `keepWorkdirs`, `failUnder`, theme, remembered paths and the limits `build_timeout_sec`, `run_timeout_sec`,
+  `output_limit_bytes`, `screen_scrollback_lines`. Precedence: command-line option or dashboard form >
+  `assignment.yaml` (where it says something) > stored setting > built-in value. A corrupt file only produces a warning.
+- CLI: `tui-grade settings [--json] [--set key=value] [--unset key] [--reset]`, `run --limit key=value`,
+  `--no-keep-workdirs`, `--fail-under none`; `run`, `rescore` and `serve` use the stored settings.
+- Dashboard: Settings page, Reference page (`describe` and the JSON Schema), a rescore action, and the run form now has
+  every option of `tui-grade run` (fail-under, manual points file, keep work directories, limits). A fail-under miss is
+  a finished run with the list of students below the threshold, not a failure. API: `/api/settings`,
+  `/api/runs/:id/rescore`, `/api/describe`, `/api/schema`, `/api/fs` modes `dir` and `file`.
+- Library: `RunOptions.limits` (beats the assignment) and `RunOptions.defaults` / `createGrader({ defaults })` (below the
+  assignment); the library never reads the settings file itself.
+
+### Changed
+
+- Rescoring from the dashboard keeps the locale of the run instead of falling back to the assignment's locale.
+- `run` unpacks one submission at a time (right before grading it) instead of the whole class up front.
+- A `.zip` file larger than `unzip_max_bytes` is refused before it is read into memory.
+- `/api/describe` and `/api/schema` are POST routes (they load an assignment's plugins, so they get the same-origin checks).
+- Run lists (History, recent runs) only count the students (`studentCount`) instead of reading every result file.
+
+### Fixed
+
+- A page on another site could make the dashboard load plugin code from a folder through `GET /api/describe` or `/api/schema`.
+- Saving the Settings page moved the results folder of a server started with `--results-root`; the folder in use now
+  changes only when the stored folder changes.
+- History and the recent-runs list showed the oldest runs once there were more than the limit; they show the newest.
+- Reading a terminal screen with tens of thousands of blank lines took seconds (quadratic regular expressions).
+- Two starts at the same moment launched two grading runs, and the first could no longer be stopped.
+- Two overlapping settings saves could lose one of the changes.
+- Hook and cleanup warnings (with paths of the grader's machine) are no longer part of the student-facing result and report.
+
 ## [1.0.1] - 2026-11-22
 
 ### Fixed

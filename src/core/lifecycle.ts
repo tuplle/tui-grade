@@ -2,7 +2,8 @@
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { App } from './app.ts';
-import { type LoadedAssignment, loadAssignment } from './assignment.ts';
+import { type LoadedAssignment, loadAssignment, withLimitOverrides } from './assignment.ts';
+import type { AssignmentDefaults, LimitOverrides } from './limits.ts';
 import { BUILD_CODES, runBuild } from './build.ts';
 import type {
   BuildResult,
@@ -20,7 +21,7 @@ import { type ScenarioEnv, runScenario } from './execute.ts';
 import { type RunEvent, compactResult, emitEvent } from './events.ts';
 import type { HookName, HookPayloads, RunInfo } from './hooks.ts';
 import { createTranslate, localize } from './i18n.ts';
-import { cleanupSubmission, discoverSubmissions } from './intake.ts';
+import { cleanupSubmission, listSubmissions, prepareSubmission } from './intake.ts';
 import { isAtomicTempName, unregisterTempDir, writeFileAtomic } from './workspace.ts';
 import { loadManualPoints } from './manual.ts';
 import type { PluginDef } from './plugin.ts';
@@ -39,6 +40,10 @@ export interface RunOptions {
   locale?: 'en' | 'sk';
   keepWorkdirs?: boolean;
   manualFile?: string;
+  /** Limits that beat `assignment.yaml` (the strongest layer: command line, dashboard form). */
+  limits?: LimitOverrides;
+  /** Defaults below `assignment.yaml`: used only where the assignment says nothing (the settings file). */
+  defaults?: AssignmentDefaults;
   extraPlugins?: PluginDef[];
   translate?: Translate; // default: the built-in catalog of the effective locale
   log?: (m: string) => void;
@@ -271,6 +276,7 @@ export async function gradeSubmission(
       limits: {
         runTimeoutMs: Math.round(config.limits.run_timeout_sec * 1000),
         outputLimitBytes: config.limits.output_limit_bytes,
+        screenScrollbackLines: config.limits.screen_scrollback_lines,
       },
       log,
     };
@@ -433,7 +439,13 @@ export async function gradeAll(opts: RunOptions): Promise<{ results: SubmissionR
   const log = opts.log ?? ((): void => {});
   const outDir = resolve(opts.outDir);
 
-  const loaded = await loadAssignment(opts.assignmentDir, opts.extraPlugins === undefined ? {} : { extraPlugins: opts.extraPlugins });
+  const loaded = withLimitOverrides(
+    await loadAssignment(opts.assignmentDir, {
+      ...(opts.extraPlugins === undefined ? {} : { extraPlugins: opts.extraPlugins }),
+      ...(opts.defaults === undefined ? {} : { defaults: opts.defaults }),
+    }),
+    opts.limits,
+  );
   const all = [...loaded.issues, ...validateAssignment(loaded)];
   const errors = all.filter((i) => i.severity === 'error');
   if (errors.length > 0) {
@@ -470,20 +482,19 @@ export async function gradeAll(opts: RunOptions): Promise<{ results: SubmissionR
   }
 
   const t = opts.translate ?? createTranslate(locale, loaded.app.getCatalogs());
-  const submissions = await discoverSubmissions(opts.inputPath, loaded.config);
-  if (opts.keepWorkdirs === true) for (const s of submissions) unregisterTempDir(s.workDir);
-  log(`found ${submissions.length} submission${submissions.length === 1 ? '' : 's'}`);
-  emit({ schemaVersion: 1, type: 'submissions', at: new Date().toISOString(), count: submissions.length });
+  const sources = await listSubmissions(opts.inputPath, loaded.config);
+  log(`found ${sources.length} submission${sources.length === 1 ? '' : 's'}`);
+  emit({ schemaVersion: 1, type: 'submissions', at: new Date().toISOString(), count: sources.length });
 
   if (manual !== undefined) {
-    const students = new Set(submissions.map((s) => s.id));
+    const students = new Set(sources.map((s) => s.id));
     for (const id of Object.keys(manual)) {
       if (!students.has(id)) issues.push(warn(opts.manualFile as string, `manual points for unknown student '${id}'`));
     }
   }
 
   const results: SubmissionResult[] = [];
-  const graded = new Set<Submission>();
+  let pending: Submission | undefined; // the one unpacked submission (gradeSubmission removes its workdir itself)
   try {
     const run: RunInfo = { assignment: loaded.config.name, startedAt: new Date().toISOString(), inputPath: resolve(opts.inputPath), outDir };
     try {
@@ -504,8 +515,11 @@ export async function gradeAll(opts: RunOptions): Promise<{ results: SubmissionR
       ...(opts.manualFile === undefined ? {} : { manualFile: resolve(opts.manualFile) }),
     });
 
-    for (const submission of submissions) {
+    for (const source of sources) {
       if (isShuttingDown()) break; // no new submission is started once the grader is stopping
+      // Unpacked one at a time: the disk holds one student, not the whole class.
+      const submission = (pending = await prepareSubmission(source, loaded.config));
+      if (opts.keepWorkdirs === true) unregisterTempDir(submission.workDir);
       const studentManual = manual?.[submission.id];
       results.push(
         await gradeSubmission(loaded, submission, {
@@ -520,7 +534,7 @@ export async function gradeAll(opts: RunOptions): Promise<{ results: SubmissionR
           ...(opts.onEvent === undefined ? {} : { onEvent: opts.onEvent }),
         }),
       );
-      graded.add(submission); // gradeSubmission already removed its workdir (and warned on failure)
+      pending = undefined;
     }
 
     if (isShuttingDown()) {
@@ -544,15 +558,12 @@ export async function gradeAll(opts: RunOptions): Promise<{ results: SubmissionR
       if (isShuttingDown()) issues.push(warn('run', INTERRUPTED));
     }
   } finally {
-    if (opts.keepWorkdirs !== true) {
-      for (const s of submissions) {
-        if (graded.has(s)) continue;
-        try {
-          await cleanupSubmission(s);
-        } catch (error) {
-          // The run is aborting (the exception discards `issues`), so the log callback is the only channel left.
-          log(`cannot remove workdir ${s.workDir}: ${messageOf(error)}`);
-        }
+    if (pending !== undefined && opts.keepWorkdirs !== true) {
+      try {
+        await cleanupSubmission(pending);
+      } catch (error) {
+        // The run is aborting (the exception discards `issues`), so the log callback is the only channel left.
+        log(`cannot remove workdir ${pending.workDir}: ${messageOf(error)}`);
       }
     }
   }

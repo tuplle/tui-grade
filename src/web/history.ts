@@ -12,10 +12,11 @@ export async function runDir(resultsRoot: string, id: string): Promise<string> {
 
 export async function listRuns(resultsRoot: string, limit = 50): Promise<RunHeader[]> {
   const entries = await readdir(resultsRoot, { withFileTypes: true }).catch(() => []);
+  // Ids are timestamps: newest first, so that `limit` keeps the newest runs whatever order the disk lists them in.
+  const names = entries.filter((e) => e.isDirectory() && validId(e.name)).map((e) => e.name).sort().reverse();
   const found: RunHeader[] = [];
-  for (const entry of entries) {
-    if (!entry.isDirectory() || !validId(entry.name)) continue;
-    const header = await readHeader(join(resultsRoot, entry.name), entry.name);
+  for (const name of names) {
+    const header = await readHeader(join(resultsRoot, name), name, true);
     if (header !== null) found.push(header);
     if (found.length >= limit) break;
   }

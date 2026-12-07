@@ -6,6 +6,7 @@ export { defineBuilder, defineCheck, defineReporter, defineScorer, definePlugin,
 export type { Kind, PluginDef, PluginFn, PluginMeta } from './core/plugin.ts';
 export type * from './core/contracts.ts';
 export type { RunEvent } from './core/events.ts';
+export type { AssignmentDefaults, LimitKey, LimitOverrides } from './core/limits.ts';
 export type { HookFailure, HookFn, HookName, HookPayloads, RunInfo } from './core/hooks.ts';
 export { minimalEnv, runProcess, type ProcessOptions, type ProcessResult } from './core/process.ts';
 export { PathEscapeError, normalizeText, safeJoin } from './core/workspace.ts';

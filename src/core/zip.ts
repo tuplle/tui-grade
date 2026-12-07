@@ -1,5 +1,5 @@
 import { createWriteStream } from 'node:fs';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import JSZip from 'jszip';
 import { PathEscapeError, safeJoin } from './workspace.ts';
@@ -115,6 +115,9 @@ export async function extractZipSafe(
   destDir: string,
   limits: ZipLimits,
 ): Promise<{ files: number; bytes: number; skipped: string[] }> {
+  // The whole archive is read into memory below; one that is bigger than all it may unpack to is invalid anyway.
+  const info = await stat(zipPath).catch(() => null); // a missing file is reported by the read below
+  if (info !== null && info.size > limits.maxBytes) throw new ZipError(`archive file is larger than maxBytes (${limits.maxBytes})`);
   let zip: JSZip;
   try {
     zip = await new JSZip().loadAsync(await readFile(zipPath));

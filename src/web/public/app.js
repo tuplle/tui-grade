@@ -1,6 +1,28 @@
 import Alpine from 'alpinejs';
 
 const THEME_KEY = 'tui-grade-theme';
+const LIMIT_FIELDS = ['build_timeout_sec', 'run_timeout_sec', 'output_limit_bytes', 'screen_scrollback_lines'];
+// What each folder/file picker of the dashboard lists (API modes of /api/fs).
+const BROWSE_MODES = { assignment: 'assignment', submissions: 'submissions', manual: 'file', rescoreManual: 'file', results: 'dir' };
+const BROWSE_TITLES = {
+  assignment: 'Choose assignment folder',
+  submissions: 'Choose submissions folder or ZIP',
+  manual: 'Choose manual points file (YAML)',
+  rescoreManual: 'Choose manual points file (YAML)',
+  results: 'Choose results folder',
+};
+const KIND_ORDER = ['step', 'check', 'builder', 'reporter', 'scorer'];
+
+const emptyLimits = () => Object.fromEntries(LIMIT_FIELDS.map((key) => [key, '']));
+
+/** A text field as a number: '' is "not set" (null), anything that is not a finite number is an error. */
+function numberField(text, label) {
+  const value = String(text ?? '').trim();
+  if (value === '') return null;
+  const number = Number(value);
+  if (!Number.isFinite(number)) throw new Error(label + ' must be a number');
+  return number;
+}
 const EVENT_TYPES = [
   'run-start',
   'submissions',
@@ -51,13 +73,19 @@ document.addEventListener('alpine:init', () => {
     busy: false,
     serverStopped: false,
     theme: localStorage.getItem(THEME_KEY) || 'system',
-    form: { assignmentDir: '', inputPath: '', only: '', locale: '', keepWorkdirs: false },
+    // keepWorkdirs: '' = the stored setting, 'yes' / 'no' = this run only. failUnder: '' = stored, 'none' = off, or a number.
+    form: { assignmentDir: '', inputPath: '', only: '', locale: '', keepWorkdirs: '', failUnder: '', manualFile: '', limits: emptyLimits() },
+    settings: null,
+    settingsDraft: null,
+    settingsSaved: '',
+    reference: { dir: '', entries: [], loaded: false, filter: '' },
+    rescore: { locale: '', manualFile: '' },
     inspection: null,
     studentResult: null,
     manualGroups: [],
     manualValues: {},
     progress: { total: 0, done: 0, student: '', scenario: '' },
-    browser: { open: false, mode: 'assignment', path: '', parent: null, entries: [] },
+    browser: { open: false, target: 'assignment', mode: 'assignment', path: '', parent: null, entries: [] },
     overlay: null,
     source: null,
     sourceRunId: null,
@@ -71,12 +99,28 @@ document.addEventListener('alpine:init', () => {
       });
       window.addEventListener('hashchange', () => this.handleHash());
       void this.loadState().then(() => this.handleHash());
+      void this.loadSettings();
     },
 
+    // The browser keeps the theme in localStorage only so that theme.js can paint before the page loads;
+    // settings.json is the stored truth and is written whenever the theme changes.
     setTheme(mode) {
       this.theme = mode;
       localStorage.setItem(THEME_KEY, mode);
       applyTheme(mode);
+      api('/api/settings', { method: 'PUT', body: JSON.stringify({ theme: mode }) })
+        .then((data) => {
+          this.settings = data;
+          if (this.settingsDraft) this.settingsDraft.theme = mode;
+        })
+        .catch(() => {});
+    },
+
+    adoptStoredTheme(stored) {
+      if (!stored || stored === this.theme) return;
+      this.theme = stored;
+      localStorage.setItem(THEME_KEY, stored);
+      applyTheme(stored);
     },
 
     async loadState() {
@@ -86,18 +130,194 @@ document.addEventListener('alpine:init', () => {
         this.resultsRoot = data.resultsRoot;
         this.runs = data.runs || [];
         if (data.active && !this.runs.some((run) => run.id === data.active.id)) this.runs = [data.active, ...this.runs];
-        if (data.initial) {
-          if (!this.form.assignmentDir && data.initial.assignmentDir) this.form.assignmentDir = data.initial.assignmentDir;
-          if (!this.form.inputPath && data.initial.inputPath) this.form.inputPath = data.initial.inputPath;
-        }
+        // Paths given on the command line win over the ones remembered from the last run.
+        if (!this.form.assignmentDir) this.form.assignmentDir = data.initial?.assignmentDir || data.settings?.lastAssignmentDir || '';
+        if (!this.form.inputPath) this.form.inputPath = data.initial?.inputPath || data.settings?.lastInputPath || '';
+        this.adoptStoredTheme(data.settings?.theme);
+        if (data.settingsIssues?.length && !this.settings) this.notice = data.settingsIssues.map((issue) => issue.message).join('; ');
       } catch (error) {
         this.error = error.message;
       }
     },
 
+    // ---- settings ----------------------------------------------------------------------------
+
+    draftOf(settings) {
+      return {
+        locale: settings.locale || '',
+        resultsRoot: settings.resultsRoot || '',
+        keepWorkdirs: settings.keepWorkdirs === undefined ? '' : settings.keepWorkdirs ? 'yes' : 'no',
+        failUnder: settings.failUnder === undefined ? '' : String(settings.failUnder),
+        theme: settings.theme || '',
+        limits: { ...emptyLimits(), ...Object.fromEntries(Object.entries(settings.limits || {}).map(([key, value]) => [key, String(value)])) },
+      };
+    },
+
+    async loadSettings() {
+      try {
+        this.settings = await api('/api/settings');
+        this.settingsDraft = this.draftOf(this.settings.settings);
+        this.adoptStoredTheme(this.settings.settings.theme);
+      } catch (error) {
+        this.error = error.message;
+      }
+    },
+
+    /** The draft as a patch of the stored settings: an empty field removes the stored value. */
+    settingsPatch() {
+      const draft = this.settingsDraft;
+      const limits = {};
+      for (const key of LIMIT_FIELDS) limits[key] = numberField(draft.limits[key], key);
+      const failUnder = numberField(draft.failUnder, 'Fail-under');
+      return {
+        locale: draft.locale || null,
+        resultsRoot: draft.resultsRoot.trim() || null,
+        keepWorkdirs: draft.keepWorkdirs === 'yes' ? true : draft.keepWorkdirs === 'no' ? false : null,
+        failUnder,
+        theme: draft.theme || null,
+        limits,
+      };
+    },
+
+    async saveSettings() {
+      this.error = '';
+      this.settingsSaved = '';
+      this.busy = true;
+      try {
+        this.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(this.settingsPatch()) });
+        this.settingsDraft = this.draftOf(this.settings.settings);
+        this.adoptStoredTheme(this.settings.settings.theme);
+        this.settingsSaved = 'Settings saved.';
+        await this.loadState();
+      } catch (error) {
+        this.error = error.message;
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async resetSettings() {
+      if (!confirm('Delete the stored settings and go back to the built-in values?')) return;
+      this.error = '';
+      this.settingsSaved = '';
+      this.busy = true;
+      try {
+        this.settings = await api('/api/settings', { method: 'DELETE' });
+        this.settingsDraft = this.draftOf(this.settings.settings);
+        this.settingsSaved = 'Settings were reset.';
+        await this.loadState();
+      } catch (error) {
+        this.error = error.message;
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async forgetLastPaths() {
+      try {
+        this.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify({ lastAssignmentDir: null, lastInputPath: null }) });
+        this.settingsSaved = 'Remembered paths removed.';
+      } catch (error) {
+        this.error = error.message;
+      }
+    },
+
+    /** The limits the validated assignment will run with (assignment, then stored settings, then built-in values). */
+    limitEntries() {
+      return Object.entries(this.inspection?.assignment?.limits ?? {}).map(([key, value]) => ({ key, value }));
+    },
+
+    /** Placeholder of a limit field: the value that applies when the field is empty. */
+    limitHint(key) {
+      return this.settings ? String(this.settings.effective.limits[key]) : '';
+    },
+
+    // ---- reference (describe / schema) ---------------------------------------------------------
+
+    async loadReference() {
+      this.error = '';
+      try {
+        this.reference.entries = await api('/api/describe', { method: 'POST', body: JSON.stringify({ assignmentDir: this.reference.dir.trim() }) });
+        this.reference.loaded = true;
+      } catch (error) {
+        this.reference.entries = [];
+        this.reference.loaded = false;
+        this.error = error.message;
+      }
+    },
+
+    referenceKinds() {
+      const filter = this.reference.filter.trim().toLowerCase();
+      return KIND_ORDER.map((kind) => ({
+        kind,
+        entries: this.reference.entries.filter(
+          (entry) => entry.kind === kind && (filter === '' || (entry.name + ' ' + entry.description).toLowerCase().includes(filter)),
+        ),
+      })).filter((group) => group.entries.length > 0);
+    },
+
+    paramsText(entry) {
+      return JSON.stringify(entry.params, null, 2);
+    },
+
+    async downloadSchema() {
+      try {
+        const schema = await api('/api/schema', { method: 'POST', body: JSON.stringify({ assignmentDir: this.reference.dir.trim() }) });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(schema, null, 2)], { type: 'application/json' }));
+        link.download = 'tui-grade-schema.json';
+        link.click();
+        URL.revokeObjectURL(link.href);
+      } catch (error) {
+        this.error = error.message;
+      }
+    },
+
+    // ---- rescore -------------------------------------------------------------------------------
+
+    async rescoreRun() {
+      if (!this.run) return;
+      this.error = '';
+      this.notice = '';
+      this.busy = true;
+      try {
+        const body = {};
+        if (this.rescore.locale) body.locale = this.rescore.locale;
+        if (this.rescore.manualFile.trim()) body.manualFile = this.rescore.manualFile.trim();
+        const data = await api('/api/runs/' + encodeURIComponent(this.run.id) + '/rescore', { method: 'POST', body: JSON.stringify(body) });
+        this.notice = 'Results re-scored from the stored results.';
+        if (data.issues?.length) this.notice += ' ' + data.issues.map((issue) => issue.message).join('; ');
+        await this.loadRun(this.run.id, false);
+        await this.loadState();
+      } catch (error) {
+        this.error = error.message;
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    isBelowThreshold(studentId) {
+      return Array.isArray(this.run?.belowThreshold) && this.run.belowThreshold.includes(studentId);
+    },
+
     async handleHash() {
       const hash = location.hash.replace(/^#\/?/, '');
       const parts = hash.split('/').filter(Boolean);
+      if (parts[0] === 'settings') {
+        this.view = 'settings';
+        this.run = null;
+        this.closeSource();
+        this.settingsSaved = '';
+        await this.loadSettings();
+        return;
+      }
+      if (parts[0] === 'reference') {
+        this.view = 'reference';
+        this.run = null;
+        this.closeSource();
+        if (!this.reference.loaded) await this.loadReference();
+        return;
+      }
       if (parts[0] === 'history') {
         this.view = 'history';
         this.run = null;
@@ -169,6 +389,14 @@ document.addEventListener('alpine:init', () => {
           .split(',')
           .map((id) => id.trim())
           .filter(Boolean);
+        // Empty fields are left out: the stored settings (and the assignment) decide. Filled ones win over everything.
+        const failUnderText = this.form.failUnder.trim();
+        const failUnder = failUnderText.toLowerCase() === 'none' ? null : numberField(failUnderText, 'Fail-under');
+        const limits = {};
+        for (const key of LIMIT_FIELDS) {
+          const value = numberField(this.form.limits[key], key);
+          if (value !== null) limits[key] = value;
+        }
         const data = await api('/api/runs', {
           method: 'POST',
           body: JSON.stringify({
@@ -176,7 +404,10 @@ document.addEventListener('alpine:init', () => {
             inputPath: this.form.inputPath,
             ...(only.length > 0 ? { only } : {}),
             ...(this.form.locale ? { locale: this.form.locale } : {}),
-            ...(this.form.keepWorkdirs ? { keepWorkdirs: true } : {}),
+            ...(this.form.keepWorkdirs === 'yes' ? { keepWorkdirs: true } : this.form.keepWorkdirs === 'no' ? { keepWorkdirs: false } : {}),
+            ...(failUnderText === '' ? {} : { failUnder }),
+            ...(this.form.manualFile.trim() ? { manualFile: this.form.manualFile.trim() } : {}),
+            ...(Object.keys(limits).length > 0 ? { limits } : {}),
           }),
         });
         this.run = data.run;
@@ -337,11 +568,29 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
-    async browse(mode) {
+    /** Opens the picker for `target`: assignment, submissions, manual, rescoreManual or results. */
+    async browse(target) {
       this.browser.open = true;
-      this.browser.mode = mode;
-      const start = mode === 'assignment' ? this.form.assignmentDir : this.form.inputPath;
-      await this.browseTo(start || '');
+      this.browser.target = target;
+      this.browser.mode = BROWSE_MODES[target];
+      const start = {
+        assignment: this.form.assignmentDir,
+        submissions: this.form.inputPath,
+        manual: this.form.manualFile,
+        rescoreManual: this.rescore.manualFile,
+        results: this.settingsDraft?.resultsRoot,
+      }[target];
+      // A chosen file is shown by its folder.
+      const folder = target === 'manual' || target === 'rescoreManual' ? (start || '').replace(/[\\/][^\\/]*$/, '') : start;
+      await this.browseTo(folder || '');
+    },
+
+    browserTitle() {
+      return BROWSE_TITLES[this.browser.target] || 'Choose';
+    },
+
+    browserShowsFiles() {
+      return this.browser.mode !== 'assignment' && this.browser.mode !== 'dir';
     },
 
     async browseTo(path) {
@@ -355,15 +604,22 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
-    chooseCurrent() {
-      if (this.browser.mode === 'assignment') this.form.assignmentDir = this.browser.path;
-      else this.form.inputPath = this.browser.path;
+    assignChoice(path) {
+      const target = this.browser.target;
+      if (target === 'assignment') this.form.assignmentDir = path;
+      else if (target === 'submissions') this.form.inputPath = path;
+      else if (target === 'manual') this.form.manualFile = path;
+      else if (target === 'rescoreManual') this.rescore.manualFile = path;
+      else if (target === 'results' && this.settingsDraft) this.settingsDraft.resultsRoot = path;
       this.browser.open = false;
     },
 
+    chooseCurrent() {
+      this.assignChoice(this.browser.path);
+    },
+
     chooseFile(path) {
-      this.form.inputPath = path;
-      this.browser.open = false;
+      this.assignChoice(path);
     },
 
     async loadArtifact(path) {

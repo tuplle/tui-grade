@@ -1,6 +1,5 @@
 // Cleanup problems (a directory that cannot be removed) must never replace a result or hide the original error.
 // The failure is injected by mocking the removal functions, so the test does not depend on file system permissions.
-import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -70,7 +69,8 @@ describe('a failing cleanup', () => {
     expect(lines).toEqual([expect.stringMatching(/^cannot remove scenario workdir \S+tui-grade-scn-\S+: EBUSY: simulated$/)]);
   });
 
-  it('is logged when the run aborts, and the original error is thrown', async () => {
+  // Submissions are unpacked one at a time, right before they are graded: an abort before the first one leaves nothing.
+  it('leaves nothing to clean up when the run aborts before grading starts, and throws the original error', async () => {
     await withTempDir(async (root) => {
       const assignment = join(root, 'assignment');
       await mkdir(join(assignment, 'scenarios'), { recursive: true });
@@ -95,10 +95,8 @@ describe('a failing cleanup', () => {
       await expect(
         gradeAll({ assignmentDir: assignment, inputPath: input, outDir: join(root, 'out'), extraPlugins: [bad], log: (m) => lines.push(m) }),
       ).rejects.toThrow('no start');
-      const stuck = leaked[0] as string;
-      expect(stuck).toMatch(/tui-grade-sub-/);
-      expect(existsSync(stuck)).toBe(true);
-      expect(lines).toContainEqual(`cannot remove workdir ${stuck}: EBUSY: simulated`);
+      expect(leaked).toEqual([]);
+      expect(lines.filter((line) => line.startsWith('cannot remove workdir'))).toEqual([]);
     });
   });
 });

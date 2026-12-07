@@ -10,6 +10,12 @@ export interface ProcessOptions {
   stdin?: string | 'closed';
   timeoutMs: number;
   outputLimitBytes: number;
+  /**
+   * What happens when a stream exceeds `outputLimitBytes`. `kill` (default): the process group is terminated and the
+   * beginning of the output is kept. `keep-tail`: the program keeps running (the timeout still bounds it), the
+   * oldest output is dropped and the last `outputLimitBytes` are kept; the result is marked `truncated`.
+   */
+  onOverflow?: 'kill' | 'keep-tail';
 }
 
 /**
@@ -61,12 +67,59 @@ const CLOSE_GRACE_MS = 500;
 
 interface Capture {
   chunks: Buffer[];
+  /** Index of the first live chunk (`keep-tail` drops from the front without shifting the array on every chunk). */
+  first: number;
   bytes: number;
+  /** `keep-tail` only: the beginning of the output has been dropped. */
+  cut: boolean;
+  /** `keep-tail` only: the last dropped byte, i.e. the one right before the kept output. */
+  lastDropped: number | undefined;
+}
+
+const newCapture = (): Capture => ({ chunks: [], first: 0, bytes: 0, cut: false, lastDropped: undefined });
+
+/** `keep-tail`: appends the chunk and drops the oldest bytes so that at most `limit` bytes are kept. */
+function appendTail(c: Capture, chunk: Buffer, limit: number): void {
+  c.chunks.push(chunk);
+  c.bytes += chunk.length;
+  while (c.bytes > limit) {
+    const head = c.chunks[c.first];
+    if (head === undefined) break;
+    const excess = c.bytes - limit;
+    c.cut = true;
+    if (excess >= head.length) {
+      c.lastDropped = head[head.length - 1];
+      c.chunks[c.first] = Buffer.alloc(0); // release the memory now, the slot is reclaimed below
+      c.first += 1;
+      c.bytes -= head.length;
+    } else {
+      c.lastDropped = head[excess - 1];
+      c.chunks[c.first] = head.subarray(excess);
+      c.bytes -= excess;
+    }
+  }
+  if (c.first > 1024) {
+    c.chunks.splice(0, c.first);
+    c.first = 0;
+  }
 }
 
 function decode(c: Capture): string {
+  let buf = Buffer.concat(c.chunks.slice(c.first));
+  if (c.cut) {
+    // The kept output starts in the middle of something: never inside a UTF-8 sequence, and (when there is a line
+    // break to resynchronize on) never inside a line, so that checks anchored to lines do not see a torn beginning.
+    let start = 0;
+    while (start < buf.length && (buf[start]! & 0xc0) === 0x80) start += 1;
+    const atLineStart = start === 0 && c.lastDropped === 0x0a;
+    if (!atLineStart) {
+      const newline = buf.indexOf(0x0a, start);
+      if (newline >= 0 && newline + 1 < buf.length) start = newline + 1;
+    }
+    buf = buf.subarray(start);
+  }
   // TextDecoder replaces invalid UTF-8 sequences with U+FFFD by default.
-  return new TextDecoder('utf-8').decode(Buffer.concat(c.chunks));
+  return new TextDecoder('utf-8').decode(buf);
 }
 
 /** Largest delay `setTimeout` accepts (a bigger one fires immediately). */
@@ -114,8 +167,8 @@ function signalGroup(pid: number | undefined, signal: NodeJS.Signals): void {
 export function runProcess(o: ProcessOptions): Promise<ProcessResult> {
   return new Promise<ProcessResult>((resolve) => {
     const started = Date.now();
-    const out: Capture = { chunks: [], bytes: 0 };
-    const err: Capture = { chunks: [], bytes: 0 };
+    const out = newCapture();
+    const err = newCapture();
     let timedOut = false;
     let truncated = false;
     let exitCode: number | null = null;
@@ -153,7 +206,13 @@ export function runProcess(o: ProcessOptions): Promise<ProcessResult> {
     };
 
     const collect = (c: Capture) => (chunk: Buffer): void => {
-      if (done || truncated) return;
+      if (done) return;
+      if (o.onOverflow === 'keep-tail') {
+        appendTail(c, chunk, o.outputLimitBytes);
+        if (c.cut) truncated = true;
+        return;
+      }
+      if (truncated) return;
       const room = o.outputLimitBytes - c.bytes;
       if (chunk.length <= room) {
         c.chunks.push(chunk);

@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { z } from 'zod';
 import { loadAssignment } from '../src/core/assignment.ts';
+import { liveTempDirList } from '../src/core/workspace.ts';
 import { type DescribeEntry, createGrader } from '../src/grader.ts';
 import { ConfigError, fp } from '../src/index.ts';
 import { GOOD, addStudent, fakeAssignment } from './helpers/fake-assignment.ts';
@@ -110,6 +111,58 @@ describe('createGrader', () => {
       expect(results.map((r) => r.score.points)).toEqual([16]);
       expect(seen).toEqual(['alice']);
       expect(existsSync(join(outDir, 'summary.csv'))).toBe(true);
+    });
+  });
+
+  it('unpacks one submission at a time, so the disk holds one student, not the whole class', async () => {
+    await withTempDir(async (root) => {
+      const env = await fakeAssignment(root);
+      for (const name of ['alice', 'bob', 'carol']) await addStudent(env, name, GOOD);
+      const alive: number[] = [];
+      const spy = fp((app) => {
+        app.hook('onSubmission', () => {
+          alive.push(liveTempDirList().filter((dir) => basename(dir).startsWith('tui-grade-sub-')).length);
+        });
+      });
+      await createGrader({ assignmentDir: env.assignment, plugins: [spy] }).run({ inputPath: env.input, outDir: join(root, 'out') });
+      expect(alive).toEqual([1, 1, 1]);
+      expect(liveTempDirList().filter((dir) => basename(dir).startsWith('tui-grade-sub-'))).toEqual([]);
+    });
+  });
+
+  describe('limit layers', () => {
+    const SLOW = '#!/bin/sh\nsleep 1\necho ok\n'; // passes the assignment's 2 s run timeout, fails a 0.3 s one
+
+    it('overrides beat assignment.yaml', async () => {
+      await withTempDir(async (root) => {
+        const env = await fakeAssignment(root);
+        await addStudent(env, 'alice', SLOW);
+        const grader = createGrader({ assignmentDir: env.assignment });
+        const plain = await grader.run({ inputPath: env.input, outDir: join(root, 'plain') });
+        expect(plain.results.map((r) => r.score.points)).toEqual([16]);
+        const strict = await grader.run({ inputPath: env.input, outDir: join(root, 'strict'), limits: { run_timeout_sec: 0.3 } });
+        expect(strict.results[0]!.score.points).toBeLessThan(16);
+      });
+    });
+
+    it('defaults sit below assignment.yaml (which sets run_timeout_sec: 2)', async () => {
+      await withTempDir(async (root) => {
+        const env = await fakeAssignment(root);
+        await addStudent(env, 'alice', SLOW);
+        const { results } = await createGrader({ assignmentDir: env.assignment, defaults: { limits: { run_timeout_sec: 0.3 } } }).run({
+          inputPath: env.input,
+          outDir: join(root, 'out'),
+        });
+        expect(results.map((r) => r.score.points)).toEqual([16]);
+      });
+    });
+
+    it('inspect and run use the default locale when the assignment names none', async () => {
+      await withTempDir(async (root) => {
+        const env = await fakeAssignment(root);
+        const grader = createGrader({ assignmentDir: env.assignment, defaults: { locale: 'sk' } });
+        expect((await grader.inspect()).locale).toBe('sk');
+      });
     });
   });
 

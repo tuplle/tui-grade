@@ -73,6 +73,54 @@ describe('SessionHandle', () => {
     });
   });
 
+  it('keeps the whole output of a long program (more than the terminal library keeps by default)', async () => {
+    await withProgram('seq 1 15000; echo THE-END', async (program, dir) => {
+      const s = await SessionHandle.start(program, [], { cwd: dir });
+      try {
+        expect(await s.waitExit(20_000)).toEqual({ exited: true, exitCode: 0 });
+        const lines = (await s.screen()).split('\n');
+        expect(lines[0]).toBe('1');
+        expect(lines.at(-1)).toBe('THE-END');
+        expect(lines).toHaveLength(15_001);
+      } finally {
+        await s.close();
+      }
+    });
+  }, 40_000);
+
+  it('drops the oldest rows, never the newest, when the output exceeds the scrollback', async () => {
+    await withProgram('seq 1 3000; echo THE-END', async (program, dir) => {
+      const s = await SessionHandle.start(program, [], { cwd: dir, scrollback: 200 });
+      try {
+        expect(await s.waitExit(10_000)).toEqual({ exited: true, exitCode: 0 });
+        const lines = (await s.screen()).split('\n');
+        expect(lines.at(-1)).toBe('THE-END');
+        expect(lines.at(-2)).toBe('3000');
+        expect(lines).not.toContain('1');
+        expect(lines.length).toBeLessThan(400);
+      } finally {
+        await s.close();
+      }
+    });
+  }, 20_000);
+
+  // `\n+$` and `\n*@marker` are quadratic on a long run of line breaks (60 000 of them took several seconds per call).
+  it('reads a screen full of blank lines quickly', async () => {
+    await withProgram('yes "" | head -n 60000; echo THE-END', async (program, dir) => {
+      const s = await SessionHandle.start(program, [], { cwd: dir });
+      try {
+        expect(await s.waitExit(20_000)).toEqual({ exited: true, exitCode: 0 });
+        const started = performance.now();
+        const screen = await s.screen();
+        expect(performance.now() - started).toBeLessThan(1500);
+        expect(screen.endsWith('THE-END')).toBe(true);
+        expect(screen).not.toContain('@');
+      } finally {
+        await s.close();
+      }
+    });
+  }, 40_000);
+
   it('passes arguments, cwd and env to the program', async () => {
     await withProgram('echo "args=$1,$2 cwd=$(pwd) foo=$FOO"', async (program, dir) => {
       const s = await SessionHandle.start(program, ['a b', 'c'], { cwd: dir, env: { FOO: 'bar' } });

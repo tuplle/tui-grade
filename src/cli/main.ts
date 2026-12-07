@@ -14,10 +14,12 @@ import { rescoreCommand } from './commands/rescore.ts';
 import { runCommand } from './commands/run.ts';
 import { schemaCommand } from './commands/schema.ts';
 import { serveCommand } from './commands/serve.ts';
+import { settingsCommand } from './commands/settings.ts';
 
 const COMMANDS: Record<string, Command> = {
   run: runCommand,
   rescore: rescoreCommand,
+  settings: settingsCommand,
   check: checkCommand,
   describe: describeCommand,
   schema: schemaCommand,

@@ -167,11 +167,13 @@ command below still works. See [docs/web-ui.md](docs/web-ui.md).
 tui-grade                                  # start the localhost web dashboard
 tui-grade serve [--port N] [--results-root dir] [--no-open]
 tui-grade run <assignment-dir> <path> [--out dir] [--only id,id] [--locale sk|en]
-              [--manual file] [--keep-workdirs] [--fail-under N] [--events]
+              [--manual file] [--keep-workdirs | --no-keep-workdirs] [--fail-under N|none]
+              [--limit key=value ...] [--events]
 tui-grade rescore <assignment-dir> <out-dir> [--manual file] [--locale sk|en]
 tui-grade check <assignment-dir> [--json] [--list]
 tui-grade describe [assignment-dir] [--json]
 tui-grade schema [assignment-dir]
+tui-grade settings [--json] [--set key=value ...] [--unset key ...] [--reset]
 tui-grade --version
 ```
 
@@ -183,6 +185,33 @@ tui-grade --version
 | `check` | Validates the assignment: YAML, schemas, unknown steps/checks, `from` references, fixtures, group ids. Starts no build and no student program. `--json` prints `{ ok, issues, scenarios }`; `--list` prints the expanded scenario ids. |
 | `describe` | Lists every step, check, builder, reporter and scorer with description, parameters and an example. With an assignment directory it includes the plugins of that assignment. `--json` gives the full parameter schemas. |
 | `schema` | Prints a JSON Schema of a scenario file (and of `assignment.yaml` under `$defs`), for editors and AI agents. |
+| `settings` | Shows or changes the stored settings (below). The dashboard edits the same file. |
+
+### Stored settings
+
+Defaults you do not want to type every time live in `settings.json` in the data directory (next to the runs; Linux
+`~/.local/share/tui-grade`, macOS `~/Library/Application Support/tui-grade`, Windows `%LOCALAPPDATA%\tui-grade`,
+`TUI_GRADE_DATA_DIR` moves it). Edit them in the dashboard (**Settings**) or with `tui-grade settings`:
+
+```bash
+tui-grade settings                                   # show the file and the stored values
+tui-grade settings --set locale=sk --set failUnder=10 --set limits.run_timeout_sec=20
+tui-grade settings --unset failUnder
+tui-grade settings --reset                           # delete the file
+```
+
+| Key | Meaning |
+| --- | --- |
+| `locale` | Report language where `assignment.yaml` names none. |
+| `resultsRoot` | Where runs are stored (default `--out` of `run`, `--results-root` of `serve`, the dashboard history). |
+| `keepWorkdirs`, `failUnder` | Defaults of `--keep-workdirs` and `--fail-under`. |
+| `limits.build_timeout_sec`, `limits.run_timeout_sec`, `limits.output_limit_bytes`, `limits.screen_scrollback_lines` | Limits where `assignment.yaml` sets none. |
+| `lastAssignmentDir`, `lastInputPath` | Remembered by the dashboard to prefill its form. |
+| `theme` | `system`, `light` or `dark` for the dashboard. |
+
+Precedence: **command-line option or dashboard form > `assignment.yaml` (where it says something) > stored setting >
+built-in value**. A settings file that is corrupt or has an invalid value is reported as a warning and ignored; it never
+stops a run. The library (`createGrader`) never reads the file itself.
 
 `run` options:
 
@@ -192,8 +221,9 @@ tui-grade --version
 | `--only id,id` | Run only these scenario ids (after matrix expansion); the others are skipped and absent from the results, so the points are split among the selected scenarios only. Meant for debugging. |
 | `--locale sk\|en` | Language of the reports; overrides `locale` of `assignment.yaml`. |
 | `--manual file` | YAML/JSON file `{ studentId: { groupId: points } }` with the points of manual groups. |
-| `--keep-workdirs` | Keep the temporary build/work directories (for debugging; they are removed by default). |
-| `--fail-under N` | Exit with 2 when any student has fewer than `N` points. `N` is a non-negative decimal number (`12`, `7.5`). |
+| `--keep-workdirs` | Keep the temporary build/work directories (for debugging; they are removed by default). `--no-keep-workdirs` overrides a stored `keepWorkdirs`. |
+| `--fail-under N` | Exit with 2 when any student has fewer than `N` points. `N` is a non-negative decimal number (`12`, `7.5`); `none` switches off a stored threshold. |
+| `--limit key=value` | Overrides a limit of `assignment.yaml` for this run (repeatable): `build_timeout_sec`, `run_timeout_sec`, `output_limit_bytes`, `screen_scrollback_lines`. |
 | `--events` | Write machine-readable progress as one JSON object per line on stdout; the human points table is suppressed. Used by the web dashboard. |
 
 `tui-grade --version` (or `-v`) prints the version and exits with 0. `Ctrl-C` (`SIGINT`) and `SIGTERM` stop a run cleanly:

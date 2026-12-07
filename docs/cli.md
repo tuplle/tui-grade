@@ -5,11 +5,13 @@ tui-grade                                  # start the localhost web dashboard
 tui-grade serve [--port N] [--results-root dir]
                 [--assignment dir] [--submissions path] [--no-open]
 tui-grade run <assignment-dir> <path> [--out dir] [--only id,id] [--locale sk|en]
-              [--manual file] [--keep-workdirs] [--fail-under N] [--events]
+              [--manual file] [--keep-workdirs | --no-keep-workdirs] [--fail-under N|none]
+              [--limit key=value ...] [--events]
 tui-grade rescore <assignment-dir> <out-dir> [--manual file] [--locale sk|en]
 tui-grade check <assignment-dir> [--json] [--list]
 tui-grade describe [assignment-dir] [--json]
 tui-grade schema [assignment-dir]
+tui-grade settings [--json] [--set key=value ...] [--unset key ...] [--reset]
 tui-grade --version
 ```
 
@@ -27,6 +29,34 @@ Path arguments and options expand a leading `~`, including the `--flag=~/dir` fo
 | `check` | Validates the assignment. Starts no build and no student program. |
 | `describe` | Lists steps, checks, builders, reporters and scorers with parameters and examples. |
 | `schema` | Prints a JSON Schema of a scenario file and `assignment.yaml`. |
+| `settings` | Shows or changes the stored settings (see [Stored settings](#stored-settings)). |
+
+## Stored settings
+
+`settings.json` in the data directory holds defaults for `run`, `rescore`, `serve` and the dashboard. The dashboard's
+**Settings** page edits the same file.
+
+```bash
+tui-grade settings [--json] [--set key=value ...] [--unset key ...] [--reset]
+```
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `locale` | `en` \| `sk` | Report language where `assignment.yaml` names none. |
+| `resultsRoot` | path | Where runs are stored: default `--out` of `run`, `--results-root` of `serve`, the dashboard history. |
+| `keepWorkdirs` | `true` \| `false` | Default of `--keep-workdirs`. |
+| `failUnder` | number ≥ 0 | Default of `--fail-under`. |
+| `limits.build_timeout_sec`, `limits.run_timeout_sec` | number > 0, ≤ 86 400 | Limits where `assignment.yaml` sets none. |
+| `limits.output_limit_bytes` | whole number, ≤ 1 073 741 824 | idem |
+| `limits.screen_scrollback_lines` | whole number, ≤ 1 000 000 | idem |
+| `lastAssignmentDir`, `lastInputPath` | path | Remembered by the dashboard (the CLI never writes them). |
+| `theme` | `system` \| `light` \| `dark` | Dashboard theme. |
+
+Precedence: **command-line option or dashboard form > `assignment.yaml` (where it says something) > stored setting >
+built-in value**. Paths are stored absolute (`~` is expanded). The file is written atomically. A corrupt file or an
+invalid value is a warning on stderr and is ignored; keys from a newer version are kept when the file is saved. The
+`unzip_*` limits are deliberately not settable here: they stay in the assignment. The library API (`createGrader`) never
+reads the file; pass `defaults` and `limits` explicitly.
 
 ## `run`
 
@@ -48,8 +78,9 @@ A submission is located by `project_root_marker` inside the unpacked folder.
 | `--only id,id` | Run only the listed scenario ids after matrix expansion. Points are split among the selected scenarios only. |
 | `--locale sk\|en` | Report language, overriding `assignment.yaml`. |
 | `--manual file` | YAML/JSON file `{ studentId: { groupId: points } }` for manual groups. |
-| `--keep-workdirs` | Keep temporary build/work directories for debugging. |
-| `--fail-under N` | Exit with code 2 when any student has fewer than `N` points. `N` is a non-negative decimal number. |
+| `--keep-workdirs` | Keep temporary build/work directories for debugging. `--no-keep-workdirs` overrides a stored `keepWorkdirs`. |
+| `--fail-under N` | Exit with code 2 when any student has fewer than `N` points. `N` is a non-negative decimal number; `none` switches off a stored threshold. |
+| `--limit key=value` | Override a limit for this run, beating `assignment.yaml`. Repeatable. Keys: `build_timeout_sec`, `run_timeout_sec`, `output_limit_bytes`, `screen_scrollback_lines`. |
 | `--events` | Write versioned progress events as NDJSON on stdout and suppress the human points table. |
 
 The command prints a points table and writes the output tree described in [Outputs](outputs.md).
@@ -123,9 +154,9 @@ tui-grade serve [--port N] [--results-root dir]
 | Option | Meaning |
 | --- | --- |
 | `--port N` | Listen port. Default `3333`. Use `0` for an OS-assigned port. |
-| `--results-root dir` | Where runs are stored. Default `<platform data dir>/tui-grade` (Linux `~/.local/share/tui-grade`, macOS `~/Library/Application Support/tui-grade`, Windows `%LOCALAPPDATA%\tui-grade`). `TUI_GRADE_DATA_DIR` overrides the default; a leading `~` is expanded. |
-| `--assignment dir` | Prefill the assignment path in the dashboard. |
-| `--submissions path` | Prefill the submissions path. |
+| `--results-root dir` | Where runs are stored. Default: the stored `resultsRoot`, otherwise `<platform data dir>/tui-grade` (Linux `~/.local/share/tui-grade`, macOS `~/Library/Application Support/tui-grade`, Windows `%LOCALAPPDATA%\tui-grade`). `TUI_GRADE_DATA_DIR` overrides the default; a leading `~` is expanded. |
+| `--assignment dir` | Prefill the assignment path in the dashboard (wins over the remembered one). |
+| `--submissions path` | Prefill the submissions path (wins over the remembered one). |
 | `--no-open` | Print the URL without opening a browser. |
 
 The server binds only to `127.0.0.1`. There is no authentication. See [Web UI](web-ui.md).

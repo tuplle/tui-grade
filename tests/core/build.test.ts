@@ -24,6 +24,7 @@ function makeConfig(build: AssignmentConfig['build'], over: Partial<AssignmentCo
       build_timeout_sec: 60,
       run_timeout_sec: 10,
       output_limit_bytes: 10 * 1024 * 1024,
+      screen_scrollback_lines: 50_000,
       unzip_max_bytes: 1024 * 1024,
       unzip_max_files: 100,
     },

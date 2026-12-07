@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { loadAssignment } from './assignment.ts';
 import type { Issue, SubmissionResult } from './contracts.ts';
 import { ConfigError } from './errors.ts';
+import type { AssignmentDefaults } from './limits.ts';
 import { createTranslate } from './i18n.ts';
 import { loadManualPoints } from './manual.ts';
 import { readRunMetadata, writeRunMetadata } from './run-meta.ts';
@@ -18,6 +19,8 @@ export interface RescoreOptions {
   /** Default: `<outDir>/manual.yaml` when it exists. */
   manualFile?: string;
   locale?: string;
+  /** Defaults below `assignment.yaml` (the settings file): used only where the assignment says nothing. */
+  defaults?: AssignmentDefaults;
 }
 
 export interface RescoreResult {
@@ -50,7 +53,7 @@ async function readStoredResult(dir: string): Promise<SubmissionResult | null> {
 export async function rescoreRun(opts: RescoreOptions): Promise<RescoreResult> {
   const assignmentDir = resolve(opts.assignmentDir);
   const outDir = resolve(opts.outDir);
-  const loaded = await loadAssignment(assignmentDir);
+  const loaded = await loadAssignment(assignmentDir, opts.defaults === undefined ? {} : { defaults: opts.defaults });
   const errors = loaded.issues.filter((issue) => issue.severity === 'error');
   if (errors.length > 0) {
     throw new ConfigError(

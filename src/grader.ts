@@ -5,6 +5,7 @@ import { assignmentConfigSchema, loadAssignment } from './core/assignment.ts';
 import type { Issue } from './core/contracts.ts';
 import { ConfigError } from './core/errors.ts';
 import { localize } from './core/i18n.ts';
+import type { AssignmentDefaults } from './core/limits.ts';
 import { type RunOptions, gradeAll } from './core/lifecycle.ts';
 import type { Kind, PluginDef } from './core/plugin.ts';
 import { validateAssignment } from './core/validate.ts';
@@ -45,6 +46,8 @@ export interface Grader {
 export interface GraderOptions {
   assignmentDir?: string;
   plugins?: PluginDef[];
+  /** Locale and limits that apply where `assignment.yaml` says nothing (below it in the precedence order). */
+  defaults?: AssignmentDefaults;
 }
 
 const KINDS: Kind[] = ['step', 'check', 'builder', 'reporter', 'scorer'];
@@ -72,7 +75,10 @@ export function createGrader(opts: GraderOptions): Grader {
     if (opts.assignmentDir === undefined) throw new Error('an assignment directory is required');
     return opts.assignmentDir;
   };
-  const extra = (): { extraPlugins?: PluginDef[] } => (plugins.length === 0 ? {} : { extraPlugins: plugins });
+  const extra = (): { extraPlugins?: PluginDef[]; defaults?: AssignmentDefaults } => ({
+    ...(plugins.length === 0 ? {} : { extraPlugins: plugins }),
+    ...(opts.defaults === undefined ? {} : { defaults: opts.defaults }),
+  });
 
   /** The app whose registries describe what an assignment can use; content problems of scenarios are ignored here. */
   async function registry(): Promise<App> {
@@ -199,7 +205,7 @@ export function createGrader(opts: GraderOptions): Grader {
     describe,
     schema,
     run(o) {
-      return gradeAll({ ...o, assignmentDir: requireDir(), ...extra() });
+      return gradeAll({ ...extra(), ...o, assignmentDir: requireDir(), ...(plugins.length === 0 ? {} : { extraPlugins: plugins }) });
     },
   };
 }

@@ -5,7 +5,9 @@ import { createInterface } from 'node:readline';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { RunEvent } from '../core/events.ts';
+import type { LimitOverrides } from '../core/limits.ts';
 import { killTree } from '../core/proctree.ts';
+import { loadSettings } from '../core/settings.ts';
 import { readHeader, type RunHeader, type StudentRow } from './results.ts';
 import { HttpError } from './http-error.ts';
 
@@ -16,7 +18,29 @@ export interface StartRunOptions {
   inputPath: string;
   only?: string[];
   locale?: string;
+  /** `true`/`false` force the option for this run; left out, the stored setting applies. */
   keepWorkdirs?: boolean;
+  /** A number sets the threshold, `null` switches a stored one off for this run; left out, the stored setting applies. */
+  failUnder?: number | null;
+  /** Absolute path of a manual points file. */
+  manualFile?: string;
+  /** Limits that beat `assignment.yaml` for this run. */
+  limits?: LimitOverrides;
+}
+
+/**
+ * The `tui-grade run` arguments for a run. Options left out are not sent: the child process reads the stored settings
+ * itself, so the dashboard and the command line agree on the defaults.
+ */
+export function buildRunArgs(options: StartRunOptions, outDir: string): string[] {
+  const args = ['run', resolve(options.assignmentDir), resolve(options.inputPath), '--out', outDir, '--events'];
+  if (options.only !== undefined && options.only.length > 0) args.push('--only', options.only.join(','));
+  if (options.locale !== undefined) args.push('--locale', options.locale);
+  if (options.keepWorkdirs !== undefined) args.push(options.keepWorkdirs ? '--keep-workdirs' : '--no-keep-workdirs');
+  if (options.failUnder !== undefined) args.push('--fail-under', options.failUnder === null ? 'none' : String(options.failUnder));
+  if (options.manualFile !== undefined) args.push('--manual', options.manualFile);
+  for (const [key, value] of Object.entries(options.limits ?? {})) args.push('--limit', `${key}=${value}`);
+  return args;
 }
 
 export interface StoredEvent {
@@ -28,6 +52,10 @@ export interface RunView extends RunHeader {
   status: RunStatus;
   finishedAt?: string;
   error?: string;
+  /** The `--fail-under` threshold the run was started with (own or stored); only for runs of this session. */
+  failUnder?: number;
+  /** Students below `failUnder`, once the run is done. */
+  belowThreshold?: string[];
 }
 
 interface LiveRun {
@@ -44,6 +72,7 @@ interface LiveRun {
   error?: string;
   assignment?: string;
   locale?: string;
+  failUnder?: number;
   students: StudentRow[];
   exited: Promise<void>;
   resolveExited: () => void;
@@ -64,8 +93,9 @@ function timestampId(): string {
 }
 
 export class RunManager {
-  readonly #resultsRoot: string;
+  #resultsRoot: string;
   #active: LiveRun | null = null;
+  #starting = false;
   readonly #recent = new Map<string, LiveRun>();
 
   constructor(resultsRoot: string) {
@@ -74,6 +104,15 @@ export class RunManager {
 
   get resultsRoot(): string {
     return this.#resultsRoot;
+  }
+
+  /** Moves the history and the place of new runs. Refused while a run is in progress (its output is being written). */
+  setResultsRoot(path: string): void {
+    if (this.#starting || (this.#active !== null && this.#active.status === 'running')) {
+      throw new HttpError(409, 'run_in_progress', 'The results folder cannot change while a grading run is in progress');
+    }
+    this.#resultsRoot = resolve(path);
+    this.#recent.clear(); // runs of the old folder are not part of this history
   }
 
   active(): RunView | null {
@@ -98,18 +137,28 @@ export class RunManager {
   }
 
   async start(options: StartRunOptions): Promise<RunView> {
-    if (this.#active !== null && this.#active.status === 'running') {
+    // `#starting` closes the gap between this check and `#active` being set (the awaits below): two requests that
+    // arrive together would otherwise both start a run, and the first one could no longer be stopped.
+    if (this.#starting || (this.#active !== null && this.#active.status === 'running')) {
       throw new HttpError(409, 'run_in_progress', 'A grading run is already in progress');
     }
+    this.#starting = true;
+    try {
+      return await this.#spawnRun(options);
+    } finally {
+      this.#starting = false;
+    }
+  }
+
+  async #spawnRun(options: StartRunOptions): Promise<RunView> {
     await mkdir(this.#resultsRoot, { recursive: true });
     const id = await this.#uniqueId();
     const outDir = join(this.#resultsRoot, id);
     await mkdir(outDir, { recursive: true });
 
-    const args = ['run', resolve(options.assignmentDir), resolve(options.inputPath), '--out', outDir, '--events'];
-    if (options.only !== undefined && options.only.length > 0) args.push('--only', options.only.join(','));
-    if (options.locale !== undefined) args.push('--locale', options.locale);
-    if (options.keepWorkdirs === true) args.push('--keep-workdirs');
+    const args = buildRunArgs(options, outDir);
+    // The threshold the child will use, to tell "below the threshold" (exit code 2) from a failure.
+    const failUnder = options.failUnder === undefined ? (await loadSettings()).settings.failUnder : (options.failUnder ?? undefined);
 
     const child = spawn(process.execPath, [cliEntry(), ...args], {
       cwd: process.cwd(),
@@ -141,6 +190,7 @@ export class RunManager {
       students: [],
       exited,
       resolveExited,
+      ...(failUnder === undefined ? {} : { failUnder }),
     };
     this.#active = run;
 
@@ -239,7 +289,9 @@ export class RunManager {
     if (run.status !== 'running') return;
     if (run.killTimer !== undefined) clearTimeout(run.killTimer);
     run.finishedAt = new Date().toISOString();
-    run.status = run.stopRequested || code === 130 || code === 143 ? 'stopped' : code === 0 ? 'done' : 'failed';
+    // Exit code 2 is `--fail-under` not met: the run itself succeeded.
+    const belowThreshold = code === 2 && run.failUnder !== undefined;
+    run.status = run.stopRequested || code === 130 || code === 143 ? 'stopped' : code === 0 || belowThreshold ? 'done' : 'failed';
     if (run.status === 'failed' && run.error === undefined) {
       run.error = run.stderr.trim() || `tui-grade exited with code ${code ?? 'null'}${signal === null ? '' : ` (${signal})`}`;
     }
@@ -272,6 +324,10 @@ export class RunManager {
       students: run.students,
       ...(run.finishedAt === undefined ? {} : { finishedAt: run.finishedAt }),
       ...(run.error === undefined ? {} : { error: run.error }),
+      ...(run.failUnder === undefined ? {} : { failUnder: run.failUnder }),
+      ...(run.failUnder !== undefined && run.status === 'done'
+        ? { belowThreshold: run.students.filter((student) => student.points < (run.failUnder as number)).map((student) => student.studentId) }
+        : {}),
     } as RunView;
   }
 }

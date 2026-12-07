@@ -1,12 +1,12 @@
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createGrader } from '../../grader.ts';
-import { defaultDataDir } from '../../core/data-dir.ts';
 import { resolveUserPath } from '../../core/paths.ts';
 import { isShuttingDown, shutdownExitCode } from '../../core/shutdown.ts';
 import { stripControl } from '../../core/text.ts';
 import { formatNumber } from '../../plugins/reporter-shared.ts';
 import { type Command, UsageError, USAGE, formatIssue, positionalArgs } from '../common.ts';
+import { loadCliSettings, parseFailUnder, parseLimitFlags, resolveRunSettings } from '../run-settings.ts';
 
 const LOCALES = ['en', 'sk'] as const;
 
@@ -22,9 +22,11 @@ export const runCommand: Command = async (args, io) => {
       manual: { type: 'string' },
       'keep-workdirs': { type: 'boolean' },
       'fail-under': { type: 'string' },
+      limit: { type: 'string', multiple: true },
       events: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
+    allowNegative: true, // --no-keep-workdirs overrides a stored keepWorkdirs
   });
   if (values.help) {
     io.stdout.write(USAGE);
@@ -34,19 +36,29 @@ export const runCommand: Command = async (args, io) => {
 
   const locale = LOCALES.find((l) => l === values.locale);
   if (values.locale !== undefined && locale === undefined) throw new UsageError(`--locale must be one of: ${LOCALES.join(', ')}`);
-  const failUnderText = values['fail-under'];
-  if (failUnderText !== undefined && !/^\d+(\.\d+)?$/.test(failUnderText)) {
-    throw new UsageError(`--fail-under needs a non-negative decimal number such as 12 or 7.5, got '${failUnderText}'`);
-  }
-  const failUnder = failUnderText === undefined ? undefined : Number(failUnderText);
+  const failUnderFlag = parseFailUnder(values['fail-under']);
+  const limitFlags = parseLimitFlags(values.limit);
   const only = values.only?.split(',').map((id) => id.trim()).filter((id) => id !== '');
   if (only?.length === 0) throw new UsageError('--only needs at least one scenario id');
 
+  // Command line > assignment.yaml > stored settings > built-in values.
+  const settings = await loadCliSettings(io);
+  const resolved = resolveRunSettings(
+    {
+      ...(locale === undefined ? {} : { locale }),
+      ...(values['keep-workdirs'] === undefined ? {} : { keepWorkdirs: values['keep-workdirs'] }),
+      ...(failUnderFlag === undefined ? {} : { failUnder: failUnderFlag }),
+      limits: limitFlags,
+    },
+    settings,
+  );
+  const failUnder = resolved.failUnder;
+
   const cwd = io.cwd ?? process.cwd();
   const outDir =
-    values.out === undefined ? join(defaultDataDir(), new Date().toISOString().replaceAll(':', '-')) : resolveUserPath(values.out, cwd);
+    values.out === undefined ? join(resolved.resultsRoot, new Date().toISOString().replaceAll(':', '-')) : resolveUserPath(values.out, cwd);
 
-  const grader = createGrader({ assignmentDir: resolveUserPath(assignmentDir, cwd) });
+  const grader = createGrader({ assignmentDir: resolveUserPath(assignmentDir, cwd), defaults: resolved.defaults });
   if (only !== undefined) {
     // Selecting nothing would grade every student 0; refuse before anything is created. An invalid assignment
     // is left to the run itself, which reports its issues.
@@ -61,9 +73,10 @@ export const runCommand: Command = async (args, io) => {
     inputPath: resolveUserPath(inputPath, cwd),
     outDir,
     ...(only === undefined ? {} : { only }),
-    ...(locale === undefined ? {} : { locale }),
+    ...(resolved.locale === undefined ? {} : { locale: resolved.locale }),
     ...(values.manual === undefined ? {} : { manualFile: resolveUserPath(values.manual, cwd) }),
-    ...(values['keep-workdirs'] === undefined ? {} : { keepWorkdirs: values['keep-workdirs'] }),
+    ...(resolved.keepWorkdirs === undefined ? {} : { keepWorkdirs: resolved.keepWorkdirs }),
+    ...(resolved.limits === undefined ? {} : { limits: resolved.limits }),
     log: (m) => io.stderr.write(`${stripControl(m)}\n`), // progress never goes into the student output directory
     ...(values.events === true ? { onEvent: (event) => io.stdout.write(`${JSON.stringify(event)}\n`) } : {}),
   });
