@@ -5,12 +5,7 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
-### Fixed
-
-- Checks now see the end of a long program output instead of its beginning. A `run` that prints more than
-  `limits.output_limit_bytes` is no longer killed with only the first bytes kept: it runs on and the last
-  `output_limit_bytes` are kept (the record is marked `truncated`). A `session` keeps up to 50 000 rows of scrollback
-  instead of the terminal library's ~10 000, and drops the oldest rows first.
+## [1.1.0] - 2026-12-08
 
 ### Added
 
@@ -18,7 +13,6 @@ All notable changes to this project are documented here. The format is based on
   (`https://tuplle.github.io/tui-grade/schema/assignment.json` and `.../scenario.json`), generated when the docs are
   deployed, with a documentation page on using them in an editor. `Grader.schemas()` returns the same two schemas, and
   in them `build` lists the options of each builder.
-
 - `limits.screen_scrollback_lines` (default `50000`) and `runProcess` option `onOverflow: 'kill' | 'keep-tail'`.
 - Persistent settings: `settings.json` in the data directory (next to the runs) holds the report locale, results folder,
   `keepWorkdirs`, `failUnder`, theme, remembered paths and the limits `build_timeout_sec`, `run_timeout_sec`,
@@ -37,7 +31,6 @@ All notable changes to this project are documented here. The format is based on
 
 - The documentation site is for teachers and plugin authors. The architecture, development and publishing pages moved
   to `maintainers/` and are no longer published; `CONTRIBUTING.md` is the contributing guide.
-
 - The examples are four small synthetic assignments (`hello`, `repl`, `wordcount`, `plugin`) of about 25 lines of C each,
   instead of the three copies of real student tasks (`mission`, `sentinel`, `vindex`). Each has a short README and a
   `solution/`; `tests/e2e/examples.test.ts` grades them against their solutions and mutated copies. The quick start and
@@ -50,6 +43,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Checks now see the end of a long program output instead of its beginning. A `run` that prints more than
+  `limits.output_limit_bytes` is no longer killed with only the first bytes kept: it runs on and the last
+  `output_limit_bytes` are kept (the record is marked `truncated`). A `session` keeps up to 50 000 rows of scrollback
+  instead of the terminal library's ~10 000, and drops the oldest rows first.
 - A page on another site could make the dashboard load plugin code from a folder through `GET /api/describe` or `/api/schema`.
 - Saving the Settings page moved the results folder of a server started with `--results-root`; the folder in use now
   changes only when the stored folder changes.
@@ -92,5 +89,6 @@ All notable changes to this project are documented here. The format is based on
 - Student programs run with timeouts, output caps, a minimal environment and process-group cleanup.
 - The dashboard binds only to `127.0.0.1` and has no authentication; do not expose it.
 
+[1.1.0]: https://github.com/tuplle/tui-grade/releases/tag/v1.1.0
 [1.0.1]: https://github.com/tuplle/tui-grade/releases/tag/v1.0.1
 [1.0.0]: https://github.com/tuplle/tui-grade/releases/tag/v1.0.0
