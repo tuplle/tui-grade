@@ -281,7 +281,7 @@ describe('web settings and run options', () => {
         );
         expect((await finished(strict.runId)).students[0]?.points).toBeLessThan(16);
       });
-    });
+    }, 30_000); // two real runs; the plain one spends 1 s in each of three scenario runs
 
     it('rejects invalid options with 400 before anything starts', async () => {
       await withTempDir(async (dir) => {
