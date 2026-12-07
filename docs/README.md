@@ -37,9 +37,9 @@ The same engine is available through:
 ```bash
 pnpm install
 pnpm build
-node dist/cli/main.js check examples/mission
-node dist/cli/main.js run examples/mission examples/mission/solution --out /tmp/mission-results
-cat /tmp/mission-results/summary.csv
+node dist/cli/main.js check examples/hello
+node dist/cli/main.js run examples/hello examples/hello/solution --out /tmp/hello-results
+cat /tmp/hello-results/summary.csv
 ```
 
 `node src/cli/main.ts` also runs the CLI directly through Node 26 type stripping. The web dashboard needs the built
@@ -56,8 +56,8 @@ npx tui-grade
 This starts the localhost dashboard. The CLI is still available:
 
 ```bash
-npx tui-grade check examples/mission
-npx tui-grade run examples/mission examples/mission/solution --out /tmp/results
+npx tui-grade check examples/hello
+npx tui-grade run examples/hello examples/hello/solution --out /tmp/results
 ```
 
 Or download the standalone tarball for your platform from a GitHub release and run its launcher (`tui-grade` on POSIX,
@@ -72,7 +72,7 @@ required.
 - [Outputs](outputs.md) — `results.json`, reports, logs, screens and teacher-only files.
 - [Assignments and scenarios](authoring-scenarios.md) — the YAML language.
 - [Plugins](writing-plugins.md) — the plugin API, hooks and script modules.
-- [Examples](examples.md) — the three example assignments.
+- [Examples](examples.md) — the four small example assignments.
 - [Web UI](web-ui.md) — the localhost teacher dashboard.
 - [Security and limits](security-and-limits.md) — what the tool does and does not contain.
 - [CI grading](ci.md) — a sample GitHub Actions workflow.

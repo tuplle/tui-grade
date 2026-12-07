@@ -59,13 +59,13 @@ describe('web server', () => {
     const missing = await fetch(base + '/api/inspect', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: base },
-      body: JSON.stringify({ assignmentDir: 'examples/mission' }),
+      body: JSON.stringify({ assignmentDir: 'examples/hello' }),
     });
     expect(missing.status).toBe(403);
     const wrongOrigin = await fetch(base + '/api/inspect', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-TUI-Grade': '1', Origin: 'http://evil.example' },
-      body: JSON.stringify({ assignmentDir: 'examples/mission' }),
+      body: JSON.stringify({ assignmentDir: 'examples/hello' }),
     });
     expect(wrongOrigin.status).toBe(403);
   });

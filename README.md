@@ -40,7 +40,7 @@ each one, runs every scenario in a throw-away work directory, scores the result 
 
 - Linux, macOS (arm64 or x64) or Windows **x64**, Node.js **26** or newer. Sessions use
   `@microsoft/tui-test`; Windows ARM64 is not supported by its native package.
-- For the example assignments: `gcc` (and `g++` for the C++ ones). On Windows use MinGW/MSYS2 or a `custom`/`cmake`
+- For the example assignments: `gcc`. On Windows use MinGW/MSYS2 or a `custom`/`cmake`
   builder with a compiler you have.
 
 ## Install
@@ -92,34 +92,38 @@ The bundle is produced by `pnpm build && node scripts/make-bundle.mjs` (into `bu
 
 ## Quickstart (5 minutes)
 
-The repository ships three complete assignments in `examples/`. The mission assignment is the model one: a C17 mission
-simulator with 60 scenarios, six point groups and a reference solution.
+The repository ships four small assignments in `examples/` (see [docs/examples.md](docs/examples.md)). This walkthrough
+uses the smallest, `hello`: a C program that greets, with 4 scenarios and a reference solution.
 
 ```bash
 pnpm install && pnpm build
 alias tui-grade='node dist/cli/main.js'            # or use the bundle / `pnpm exec tui-grade`
 
 # 1. Validate the assignment. No student code is built or started.
-tui-grade check examples/mission              # valid: 60 scenarios
+tui-grade check examples/hello              # valid: 4 scenarios
 
 # 2. Grade the reference solution (a folder that contains src/main.c).
-tui-grade run examples/mission examples/mission/solution --out /tmp/mission-results
+tui-grade run examples/hello examples/hello/solution --out /tmp/hello-results
 
 # 3. Look at the results.
-cat /tmp/mission-results/summary.csv
-cat /tmp/mission-results/solution/report.md
+cat /tmp/hello-results/summary.csv
+cat /tmp/hello-results/solution/report.md
 ```
 
-The solution earns 16 of 20 points; the remaining 4 are the manually graded `quality` group. Give them with a file:
+The solution earns all 10 points. Break `examples/hello/solution/src/main.c` (for example remove the `--help` branch)
+and run again to see points lost.
+
+Some points can be given by hand. `examples/wordcount` has a manually graded `style` group; give its points with a file:
 
 ```yaml
 # manual.yaml: student id -> group id -> points
 solution:
-  quality: 3.5
+  style: 2
 ```
 
 ```bash
-tui-grade run examples/mission examples/mission/solution --out /tmp/mission-results --manual manual.yaml
+tui-grade run examples/wordcount examples/wordcount/solution --out /tmp/wc      # 8 / 10
+tui-grade rescore examples/wordcount /tmp/wc --manual manual.yaml               # 10 / 10, nothing is run again
 ```
 
 Point `run` at a folder with many submissions (one sub-folder or `.zip` per student) to grade a whole class.
@@ -155,7 +159,7 @@ tui-grade serve                      # default: http://127.0.0.1:3333/
 tui-grade serve --port 4317          # choose another port
 tui-grade serve --no-open            # print the URL without opening a browser
 tui-grade serve --results-root ~/.local/share/tui-grade
-tui-grade serve --assignment examples/mission --submissions ~/submissions
+tui-grade serve --assignment examples/hello --submissions ~/submissions
 ```
 
 The dashboard runs each batch as a child `tui-grade run` process. The CLI remains the canonical interface and every
@@ -342,7 +346,7 @@ pnpm bundle       # bundle/ and tui-grade-<version>-<platform>-<arch>.tar.gz (af
 
 pnpm start        # build and start the localhost dashboard
 pnpm dev          # build the web assets and run the dashboard from source
-pnpm cli check examples/mission  # run the CLI from source
+pnpm cli check examples/hello  # run the CLI from source
 pnpm test:unit    # fast unit, CLI, web, docs and project-file tests
 pnpm test:e2e     # compiler/PTY end-to-end tests
 pnpm test:packaging

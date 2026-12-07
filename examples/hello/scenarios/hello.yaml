@@ -1,0 +1,27 @@
+# One scenario = run the program, then check the result. The 10 points are split evenly.
+- id: greets-world
+  title: Greets the world
+  run: {}
+  expect:
+    - exit_code: 0
+    - stdout_contains: "Hello, world!"
+
+- id: greets-name
+  title: Greets a name
+  run: { args: [Ada] }
+  expect:
+    - stdout_contains: "Hello, Ada!"
+
+- id: help
+  title: --help prints the usage
+  run: { args: [--help] }
+  expect:
+    - exit_code: 0
+    - stdout_contains: usage
+
+- id: too-many-arguments
+  title: Two names are an error
+  run: { args: [Ada, Grace] }
+  expect:
+    - exit_code: 2
+    - stderr_contains: too many

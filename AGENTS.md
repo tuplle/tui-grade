@@ -20,7 +20,7 @@
 pnpm install
 pnpm start                                    # build + localhost dashboard
 pnpm dev                                      # web assets + dashboard from source
-pnpm cli check examples/mission               # CLI from source
+pnpm cli check examples/hello               # CLI from source
 pnpm typecheck
 pnpm test -- tests/plugins/scoring.test.ts    # one file; keeps the NODE_OPTIONS Jest needs
 pnpm test -- -t "part of a test name"         # filter by test name
@@ -74,12 +74,14 @@ CI order is `install --frozen-lockfile` → `typecheck` → `test` → `build`. 
 - Fast suites: `tests/core`, `tests/plugins`, `tests/cli`, `tests/web` (fake assignments, no compiler).
 - Web tests start a real Express server on an ephemeral loopback port and use `fetch`; they can read/write result files
   and start child grading runs. Keep them hermetic with `withTempDir`/`mkdtemp`.
-- `tests/e2e` compile real C/C++ and drive a PTY; they are skipped by `itIf(hasTool(...))` when `gcc`/`g++` is missing
+- `tests/e2e` compile real C and drive a PTY; they are skipped by `itIf(hasTool(...))` when `gcc` is missing
   and use 180–240 s timeouts. Full coverage needs `gcc`, `g++` and `cmake`; on Windows install MinGW/MSYS2 or use a
   `cmake`/`custom` builder.
 - `tests/packaging.test.ts` runs `pnpm build`, `pnpm pack` and a network install. It skips offline only outside CI and
   is slow; prefer targeted suites while iterating.
-- The model example is `examples/mission`; its assignment `name` is `mission`.
+- The examples are four small synthetic assignments: `examples/hello` (the model one; its assignment `name` is `hello`),
+  `repl` (terminal sessions), `wordcount` (groups, manual points) and `plugin` (a user plugin). `tests/e2e/examples.test.ts`
+  grades each against its `solution/` and against mutated copies. Keep them tiny: they are the first thing a user reads.
 - Scenario vocabulary: `node src/cli/main.ts describe --json` and `schema` are generated from registered definitions.
   Use them as the source of truth instead of prose docs.
 - Dashboard build: `pnpm build:web` bundles `src/web/public/app.js` (including Alpine) with esbuild and compiles

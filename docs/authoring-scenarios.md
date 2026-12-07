@@ -11,8 +11,8 @@ my-assignment/
   plugins/             (optional) your own steps, checks, builders, ...
 ```
 
-The model to read next to this page is `../examples/mission` (C17, 60 scenarios, six groups, one manual group).
-`examples/sentinel/` and `examples/vindex/` add user plugins, fixtures and stateful programs.
+Read next to this page the small examples in `../examples/` (see [Examples](examples.md)): `hello` is the smallest,
+`repl` adds terminal sessions and `matrix`, `wordcount` adds fixtures, groups and manual points, `plugin` adds a user plugin.
 
 ## `tui-grade describe` and `schema` are the source of truth
 

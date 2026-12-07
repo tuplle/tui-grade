@@ -1,0 +1,50 @@
+# `session` starts the program in a terminal. Steps wait for text and type; checks look at the final screen.
+- id: add
+  title: add prints the sum
+  session:
+    steps:
+      - expect_screen: "> "
+      - send: add 2 3
+      - expect_screen: { pattern: "^5$" } # `^` and `$` match at line ends: the echo of what we typed is "> add 2 3"
+      - send: quit
+      - wait_exit: {}
+  expect:
+    - exit_code: 0
+    - screen_matches: "^5$"
+
+# `matrix` makes one scenario per value: mul-2 and mul-3.
+- id: mul-${n}
+  title: mul by one keeps ${n}
+  matrix:
+    n: ['2', '3']
+  session:
+    steps:
+      - expect_screen: "> "
+      - send: mul ${n} 1
+      - expect_screen: { pattern: "^${n}$" }
+      - send: quit
+      - wait_exit: {}
+  expect:
+    - screen_matches: "^${n}$"
+
+- id: unknown-command
+  title: An unknown command is an error
+  session:
+    steps:
+      - expect_screen: "> "
+      - send: dance
+      - expect_screen: "error: unknown command"
+      - send: quit
+      - wait_exit: {}
+  expect:
+    - screen_contains: "error: unknown command"
+
+- id: quit
+  title: quit ends the program
+  session:
+    steps:
+      - expect_screen: "> "
+      - send: quit
+      - wait_exit: {}
+  expect:
+    - exit_code: 0

@@ -1,0 +1,41 @@
+# A scenario with only static checks needs no step, so it still scores when the build fails.
+- id: build-structure
+  title: The code is not a stub
+  group: build
+  expect:
+    - file_line_count: { file: src/main.c, min: 10 }
+
+- id: build-compiles
+  title: Compiles without warnings
+  group: build
+  expect:
+    - no_compiler_warnings: true
+
+# `copy` puts a file of fixtures/ into the scenario's work directory, where the program runs.
+- id: counts-story
+  title: Counts lines and words
+  group: behaviour
+  steps:
+    - copy: story.txt
+    - run: { args: [story.txt] }
+  expect:
+    - exit_code: 0
+    - stdout_contains: "3 9"
+
+- id: counts-empty
+  title: An empty file has no lines and no words
+  group: behaviour
+  steps:
+    - copy: empty.txt
+    - run: { args: [empty.txt] }
+  expect:
+    - stdout_contains: "0 0"
+      hidden: true # the student sees only whether it passed, not what was expected
+
+- id: missing-file
+  title: A missing file is an error
+  group: behaviour
+  run: { args: [nope.txt] }
+  expect:
+    - exit_code: 1
+    - stderr_contains: cannot open

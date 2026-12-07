@@ -31,7 +31,7 @@ and `koffi`.
 ```bash
 pnpm start          # build and start the localhost dashboard
 pnpm dev            # dashboard from source, with built web assets
-pnpm cli check examples/mission
+pnpm cli check examples/hello
 pnpm typecheck
 pnpm test
 pnpm test:unit
@@ -73,7 +73,7 @@ CI runs install, typecheck, tests and build in that order. Do not reorder those 
 - `tests/plugins` covers the built-in steps, checks, builders, reporters and scoring.
 - `tests/cli` covers command output, exit codes, signals and `serve`.
 - `tests/web` covers the Express API, security, run manager, history and assets.
-- `tests/e2e` compiles real C/C++ and drives a PTY; it is skipped when `gcc`/`g++` is missing.
+- `tests/e2e` compiles real C and drives a PTY; it is skipped when `gcc` is missing.
 - `tests/packaging.test.ts` builds, packs and installs the package; it may need network.
 
 Prefer a focused test file while iterating, then run `pnpm check` before opening a pull request.
