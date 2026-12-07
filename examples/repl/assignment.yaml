@@ -1,0 +1,13 @@
+# A program you talk to: `calc` shows a prompt, reads commands and answers. Scenarios drive it in a terminal.
+name: repl
+max_points: 10
+
+build:
+  type: gcc
+  sources: [src/main.c]
+  output: bin/calc
+binary: bin/calc
+project_root_marker: src/main.c
+
+limits:
+  run_timeout_sec: 2 # also the longest a session may take

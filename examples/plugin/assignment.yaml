@@ -1,0 +1,16 @@
+# A user plugin: `plugins/add-count.js` adds the step `add_count` that scenarios can use.
+name: plugin
+max_points: 6
+
+build:
+  type: gcc
+  sources: [src/main.c]
+  output: bin/counter
+binary: bin/counter
+project_root_marker: src/main.c
+
+limits:
+  run_timeout_sec: 2
+
+plugins:
+  - ./plugins/add-count.js # a path, a built-in name or an npm package

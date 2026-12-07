@@ -115,7 +115,7 @@ tui-grade check <assignment-dir> [--json] [--list]
 Validates the assignment statically and can list expanded scenario ids:
 
 ```bash
-tui-grade check examples/mission --list
+tui-grade check examples/hello --list
 ```
 
 `--json` prints:
@@ -134,14 +134,14 @@ tui-grade check examples/mission --list
 
 ```bash
 tui-grade describe
-tui-grade describe examples/mission
-tui-grade describe examples/mission --json
+tui-grade describe examples/hello
+tui-grade describe examples/hello --json
 ```
 
 `schema` prints a JSON Schema for editors and AI agents:
 
 ```bash
-tui-grade schema examples/mission
+tui-grade schema examples/hello
 ```
 
 ## `serve`

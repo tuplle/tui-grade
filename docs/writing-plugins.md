@@ -16,7 +16,7 @@ plugins:
 
 A name that is one of the built-in plugins (`steps-basic`, `reporter-csv`, `builder-gcc`, ...) refers to that plugin.
 `tui-grade describe <assignment-dir>` and `tui-grade check <assignment-dir>` show and validate what your plugins add.
-The real plugins of the repository, `examples/sentinel/plugins/` and `examples/vindex/plugins/`, are good models.
+`examples/plugin/plugins/add-count.js` is a complete plugin in about 15 lines: a good model to copy.
 
 ## `definePlugin` and `fp`
 
@@ -124,7 +124,7 @@ Most plugins do not need this: they call the existing machinery. `runProcess({ c
 outputLimitBytes, onOverflow })` runs a program in its own process group with a minimal environment, a timeout and an
 output cap, and never rejects. `onOverflow: 'kill'` (default) terminates the program at the cap and keeps the beginning
 of its output; `'keep-tail'` lets it run on (the timeout still bounds it) and keeps the last `outputLimitBytes`, which is
-what a step that is checked afterwards wants (the `run` step uses it) (`examples/sentinel/plugins/support.js` uses it to run the program as a *setup* action).
+what a step that is checked afterwards wants (the `run` step uses it). `examples/plugin/plugins/add-count.js` uses it to run the program as a *setup* action.
 
 ### A check
 

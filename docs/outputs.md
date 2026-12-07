@@ -24,8 +24,8 @@ Teacher-side metadata used by history and rescore:
 ```json
 {
   "schemaVersion": 1,
-  "assignment": "mission",
-  "assignmentDir": "/home/teacher/assignments/mission",
+  "assignment": "hello",
+  "assignmentDir": "/home/teacher/assignments/hello",
   "inputPath": "/home/teacher/submissions",
   "outDir": "/home/teacher/.local/share/tui-grade/2026-11-21T17-43-23.732Z",
   "startedAt": "2026-11-21T17:43:23.991Z",

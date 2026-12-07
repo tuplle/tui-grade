@@ -1,65 +1,28 @@
 # Examples
 
-The repository ships three complete assignments in `examples/`. They are both documentation and acceptance tests.
+The repository ships four small assignments in `examples/`. They are made up for learning, not copies of real student
+tasks: each is a C program of about 25 lines, one scenario file and a `solution/` you can grade. Start with `hello`.
 
-## `examples/mission`
+| Example | The program | What it shows |
+| --- | --- | --- |
+| [`hello`](../examples/hello) | `hello [NAME]` greets | the smallest `assignment.yaml`, `run` steps, `exit_code`, `stdout_contains`, `stderr_contains` |
+| [`repl`](../examples/repl) | `calc` with a prompt: `add 2 3`, `mul 2 3`, `quit` | `session` (terminal): `send`, `expect_screen`; `matrix` |
+| [`wordcount`](../examples/wordcount) | `wordcount FILE` counts lines and words | `fixtures/` and `copy`, groups, a manual group, a hidden check, `student_id`, `rounding` |
+| [`plugin`](../examples/plugin) | `counter add N` / `counter show` keeps a number | a user plugin that adds a step (`add_count`) |
 
-The model assignment (`mission`): a C17 mission simulator with 60 scenarios, six point groups and a reference solution.
-
-- assignment name: `mission`
-- language: C17
-- build: `gcc`
-- reports: Slovak by default
-- groups: build, arguments, simulation, interactive, statistics and a manual quality group
-
-```bash
-tui-grade check examples/mission
-tui-grade run examples/mission examples/mission/solution --out /tmp/mission-results
-```
-
-The reference solution earns 16 of 20 points; `quality` is manual.
-
-The assignment demonstrates:
-
-- argument validation and `--help`;
-- deterministic simulation and a solar-storm flag;
-- interactive continuation and `--non-interactive`;
-- final statistics and failure states;
-- plain runs and pseudo-terminal sessions;
-- a manual group and `student_id.pattern`.
-
-## `examples/sentinel`
-
-A stateful incident/device manager with user plugins:
-
-- steps `insert_device` and `insert_incident`;
-- fixtures for initial state;
-- a reference C++ solution;
-- over 25 scenarios.
+Every example has the same layout and the same two commands:
 
 ```bash
-tui-grade check examples/sentinel
-tui-grade describe examples/sentinel
-tui-grade run examples/sentinel examples/sentinel/solution --out /tmp/sentinel-results
+tui-grade check examples/hello                          # validate; starts nothing
+tui-grade run examples/hello examples/hello/solution    # grade the working solution
 ```
 
-The plugins are good models for setup steps that run the student program before the scenario’s own action. See
-[Plugins](writing-plugins.md).
+`solution/` is a project folder (it contains `src/main.c`), so it can be given to `run` as a submission. Change it and run
+again to see which scenarios fail.
 
-## `examples/vindex`
-
-A small text indexer with a user plugin:
-
-- step `index_file`;
-- fixtures for text inputs;
-- search and ranking scenarios;
-- a reference C++ solution.
-
-```bash
-tui-grade check examples/vindex
-tui-grade describe examples/vindex
-tui-grade run examples/vindex examples/vindex/solution --out /tmp/vindex-results
-```
+`tests/e2e/examples.test.ts` grades each example against its solution and against small broken copies of it (no
+`--help`, a wrong exit code, a program that hangs or does not compile, a ZIP with an extra folder, a failing plugin
+step). It is skipped when `gcc` is not available.
 
 ## Anatomy of an assignment
 
@@ -75,14 +38,12 @@ my-assignment/
 A scenario is a YAML array. A minimal one:
 
 ```yaml
-- id: args-help
-  title: Help is available
-  group: args
-  run:
-    args: [--help]
+- id: help
+  title: --help prints the usage
+  run: { args: [--help] }
   expect:
     - exit_code: 0
-    - stdout_contains: Help
+    - stdout_contains: usage
 ```
 
 See [Assignments and scenarios](authoring-scenarios.md) for the full language.
@@ -92,7 +53,5 @@ See [Assignments and scenarios](authoring-scenarios.md) for the full language.
 ```bash
 pnpm install
 pnpm build
-node dist/cli/main.js check examples/mission
+node dist/cli/main.js check examples/hello
 ```
-
-The end-to-end tests compile the examples. They are skipped automatically when `gcc` or `g++` is not available.

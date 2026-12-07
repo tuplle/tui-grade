@@ -122,7 +122,7 @@ Reporter order matters: `json` and `markdown` write files, `zip` packs them, `cs
 ```ts
 import { createGrader } from 'tui-grade';
 
-const grader = createGrader({ assignmentDir: 'examples/mission' });
+const grader = createGrader({ assignmentDir: 'examples/hello' });
 
 const report = await grader.inspect();     // check + scenario list
 const entries = await grader.describe();  // registered plugins

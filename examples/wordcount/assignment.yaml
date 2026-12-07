@@ -1,0 +1,34 @@
+# Groups, fixtures and manual points: `wordcount FILE` prints the number of lines and words of a file.
+name: wordcount
+max_points: 10
+
+build:
+  type: gcc
+  sources: [src/main.c]
+  output: bin/wordcount
+binary: bin/wordcount
+project_root_marker: src/main.c
+
+# Submissions are named surname_name_login (folder or .zip); the login becomes the student id.
+student_id:
+  pattern: '^(?<surname>[^_]+)_(?<name>[^_]+)_(?<login>[^_.]+)'
+
+scoring:
+  rounding: ceil # the total is rounded up to a whole point
+
+limits:
+  run_timeout_sec: 2
+
+# Each scenario belongs to a group; a group's points are shared by its scenarios.
+groups:
+  - id: build
+    title: { en: Build, sk: Zostavenie }
+    points: 2
+  - id: behaviour
+    title: { en: Word counting, sk: Počítanie slov }
+    points: 6
+    requires_build: true # worth 0 when the program does not build
+  - id: style
+    title: { en: Code style, sk: Štýl kódu }
+    points: 2
+    manual: true # you give these points yourself (--manual, or the dashboard)

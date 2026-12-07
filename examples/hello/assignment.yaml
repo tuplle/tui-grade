@@ -1,0 +1,13 @@
+# The smallest assignment: build one C file, run it, check what it prints.
+name: hello
+max_points: 10
+
+build:
+  type: gcc
+  sources: [src/main.c]
+  output: bin/hello
+binary: bin/hello
+project_root_marker: src/main.c # the file that tells where a submission's project starts
+
+limits:
+  run_timeout_sec: 2 # a program that hangs is stopped after 2 seconds

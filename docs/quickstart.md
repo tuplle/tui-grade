@@ -1,7 +1,7 @@
 # Quick start
 
-This walkthrough uses `examples/mission`, the model assignment: a C17 mission simulator with 60 scenarios, six point
-groups and a reference solution.
+This walkthrough uses `examples/hello`, the smallest example: a C program that greets, with 4 scenarios and a
+reference solution. The other examples are described in [Examples](examples.md).
 
 ## 1. Build or install
 
@@ -15,18 +15,18 @@ alias tui-grade='node dist/cli/main.js'
 
 From a published npm release, use `npx tui-grade` or `pnpm exec tui-grade` instead of the alias.
 
-The examples need `gcc` and `g++`.
+The examples need `gcc`.
 
 ## 2. Validate the assignment
 
 ```bash
-tui-grade check examples/mission
+tui-grade check examples/hello
 ```
 
 Expected output:
 
 ```text
-valid: 60 scenarios
+valid: 4 scenarios
 ```
 
 `check` validates YAML, schemas, unknown step/check names, `from` references, fixtures and group ids. It starts no
@@ -35,26 +35,27 @@ build and no student program.
 Useful variants:
 
 ```bash
-tui-grade check examples/mission --json
-tui-grade check examples/mission --list
-tui-grade describe examples/mission
-tui-grade schema examples/mission
+tui-grade check examples/hello --json
+tui-grade check examples/hello --list
+tui-grade describe examples/hello
+tui-grade schema examples/hello
 ```
 
 ## 3. Grade the reference solution
 
 ```bash
-tui-grade run examples/mission examples/mission/solution --out /tmp/mission-results
+tui-grade run examples/hello examples/hello/solution --out /tmp/hello-results
 ```
 
-The solution earns **16 of 20** points. The remaining 4 points belong to the manually graded `quality` group.
+The solution earns all **10** points. Change `examples/hello/solution/src/main.c` (say, remove the `--help` branch) and
+run again to see which scenario fails and how many points it costs.
 
 Inspect the results:
 
 ```bash
-cat /tmp/mission-results/summary.csv
-cat /tmp/mission-results/solution/report.md
-cat /tmp/mission-results/solution/results.json
+cat /tmp/hello-results/summary.csv
+cat /tmp/hello-results/solution/report.md
+cat /tmp/hello-results/solution/results.json
 ```
 
 The output also contains `run.json`, logs, final screens, teacher-only `results.full.json` and the student ZIP. See
@@ -62,31 +63,33 @@ The output also contains `run.json`, logs, final screens, teacher-only `results.
 
 ## 4. Add manual points
 
-Create `manual.yaml`:
+Some groups can be graded by hand. `examples/wordcount` has a `style` group worth 2 points:
+
+```bash
+tui-grade run examples/wordcount examples/wordcount/solution --out /tmp/wc      # 8 / 10: style is pending
+```
+
+Create `manual.yaml` (student id, group id, points):
 
 ```yaml
 solution:
-  quality: 3.5
+  style: 2
 ```
 
-Re-run with the manual file:
+Re-score the existing run without rebuilding or rerunning student code:
 
 ```bash
-tui-grade run examples/mission examples/mission/solution --out /tmp/mission-results --manual manual.yaml
+tui-grade rescore examples/wordcount /tmp/wc --manual manual.yaml               # 10 / 10
 ```
 
-Or re-score the existing run without rebuilding or rerunning student code:
-
-```bash
-tui-grade rescore examples/mission /tmp/mission-results --manual manual.yaml
-```
+Or pass the file to `run` with `--manual manual.yaml`.
 
 ## 5. Grade a class
 
 Point `run` at a folder whose children are submissions, or at a directory containing `.zip` files:
 
 ```bash
-tui-grade run examples/mission ~/submissions --out ~/.local/share/tui-grade
+tui-grade run examples/hello ~/submissions --out ~/.local/share/tui-grade
 ```
 
 Each submission is a project folder (located by `project_root_marker`) or a `.zip`. A failure of one submission never
@@ -112,7 +115,7 @@ Useful options:
 tui-grade serve --port 4317          # use another port
 tui-grade serve --no-open
 tui-grade serve --results-root ~/.local/share/tui-grade
-tui-grade serve --assignment examples/mission --submissions ~/submissions
+tui-grade serve --assignment examples/hello --submissions ~/submissions
 ```
 
 The dashboard has no login. It is localhost-only and teacher-only. See [Web UI](web-ui.md) and

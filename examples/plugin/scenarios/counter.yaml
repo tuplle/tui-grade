@@ -1,0 +1,22 @@
+- id: show-fresh
+  title: A new counter shows 0
+  run: { args: [show] }
+  expect:
+    - stdout_contains: "0"
+
+# add_count comes from the plugin: it prepares count.txt before the program is run again.
+- id: adds-up
+  title: Additions add up
+  steps:
+    - add_count: 2
+    - add_count: 3
+    - run: { args: [show] }
+  expect:
+    - stdout_contains: "5"
+
+- id: bad-number
+  title: A bad number is an error
+  run: { args: [add, abc] }
+  expect:
+    - exit_code: 1
+    - stderr_contains: invalid number

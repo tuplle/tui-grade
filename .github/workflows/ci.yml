@@ -70,7 +70,7 @@ jobs:
         run: |
           node dist/cli/main.js --version
           node dist/cli/main.js describe --json > $env:TEMP\tui-grade-describe.json
-          node dist/cli/main.js check examples/mission
+          node dist/cli/main.js check examples/hello
 
       - name: Platform-independent tests
         run: pnpm test:windows

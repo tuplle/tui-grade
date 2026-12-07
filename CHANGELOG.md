@@ -30,6 +30,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- The examples are four small synthetic assignments (`hello`, `repl`, `wordcount`, `plugin`) of about 25 lines of C each,
+  instead of the three copies of real student tasks (`mission`, `sentinel`, `vindex`). Each has a short README and a
+  `solution/`; `tests/e2e/examples.test.ts` grades them against their solutions and mutated copies. The quick start and
+  the docs use `examples/hello`.
 - Rescoring from the dashboard keeps the locale of the run instead of falling back to the assignment's locale.
 - `run` unpacks one submission at a time (right before grading it) instead of the whole class up front.
 - A `.zip` file larger than `unzip_max_bytes` is refused before it is read into memory.

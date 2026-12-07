@@ -54,12 +54,13 @@ Sessions run programs in a pseudo-terminal through `@microsoft/tui-test`, which 
 arm64/x64 and Windows x64. It is not available for Windows ARM64. The standalone release bundle is built for the
 platform it was made on, so use the matching artifact.
 
-## `tui-grade check` reports a `mission` path error
+## `tui-grade check` cannot find the assignment
 
-The example directory is `examples/mission`; its assignment name is `mission`. Use:
+Relative paths are resolved from the current directory. From a source checkout, run the command in the repository
+root:
 
 ```bash
-tui-grade check examples/mission
+tui-grade check examples/hello
 ```
 
 ## The dashboard page is unstyled or Alpine is missing

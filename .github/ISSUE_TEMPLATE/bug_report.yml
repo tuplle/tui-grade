@@ -21,7 +21,7 @@ body:
       label: Reproduction
       description: The smallest command, assignment fragment or submission that shows the problem.
       placeholder: |
-        tui-grade check examples/mission
+        tui-grade check examples/hello
         tui-grade run ...
     validations:
       required: true

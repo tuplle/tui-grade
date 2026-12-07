@@ -222,8 +222,8 @@ export default definePlugin(
       expect(probe.stdout.trim()).toBe('function');
 
       // and the shipped example assignment validates against the installed package
-      const example = join(project, 'mission');
-      await cp(at('examples', 'mission'), example, { recursive: true });
+      const example = join(project, 'hello');
+      await cp(at('examples', 'hello'), example, { recursive: true });
       expect((await stat(example)).isDirectory()).toBe(true);
       const exampleCheck = await run(bin, ['check', example], { cwd: project });
       expect(exampleCheck.stdout).toContain('valid:');

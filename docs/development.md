@@ -5,7 +5,7 @@
 - Linux, macOS (arm64/x64) or Windows x64.
 - Node.js 26 or newer.
 - pnpm 12 (`packageManager` in `package.json`).
-- `gcc`, `g++` and `cmake` for the full end-to-end suite. On Windows install MinGW/MSYS2 or use `cmake`/`custom` with a
+- `gcc` for the examples and `g++` and `cmake` for the builder tests. On Windows install MinGW/MSYS2 or use `cmake`/`custom` with a
   compiler you have.
 
 ## Install
@@ -59,7 +59,7 @@ The unit and CLI suites still assume a POSIX shell in several helpers. On Window
 ```bash
 pnpm start   # full build, then the localhost dashboard
 pnpm dev     # build web assets, then the dashboard from src/
-pnpm cli check examples/mission
+pnpm cli check examples/hello
 ```
 
 `pnpm start` opens the browser when stdout is a TTY. `pnpm dev` is faster and runs the server directly from TypeScript;
