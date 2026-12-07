@@ -126,15 +126,19 @@ The release workflow publishes on a `v*` tag and attaches both the npm tarball a
 The docs use Docsify v5 and live in `docs/`:
 
 ```bash
-npx serve docs
+pnpm docs
 # open the printed local URL
 ```
 
-Docsify loads Markdown over HTTP, so do not open `docs/index.html` as a `file://` URL. The site needs no build step.
-`docs/.nojekyll` keeps GitHub Pages from processing files that start with `_`.
+Docsify loads Markdown over HTTP, so do not open `docs/index.html` as a `file://` URL. The pages need no build step;
+`pnpm docs` only generates the two JSON Schemas first (`scripts/build-schemas.mjs` writes `docs/schema/`, which is
+gitignored). `docs/.nojekyll` keeps GitHub Pages from processing files that start with `_`.
 
-The Pages workflow copies `docs/` to a temporary `_site/` directory and deploys it. The site contains only public
-documentation. Internal Superpowers design and plan notes stay in a local, gitignored `.superpowers/` directory and are
+The docs are for teachers and plugin authors. Pages for people who work on `tui-grade` itself (this directory,
+`maintainers/`) are not published.
+
+The Pages workflow generates the schemas, copies `docs/` to a temporary `_site/` directory and deploys it. The site
+contains only public documentation. Internal Superpowers design and plan notes stay in a local, gitignored `.superpowers/` directory and are
 not part of the public repository. In the repository settings, set **Pages → Build and deployment → Source** to
 **GitHub Actions**. The published site is <https://tuplle.github.io/tui-grade/>.
 
@@ -152,6 +156,6 @@ not part of the public repository. In the repository settings, set **Pages → B
 ## Next
 
 - [Architecture](architecture.md)
-- [Contributing](contributing.md)
-- [Troubleshooting](troubleshooting.md)
+- [Contributing](../CONTRIBUTING.md)
+- [Troubleshooting](../docs/troubleshooting.md)
 - [Publishing](publishing.md)

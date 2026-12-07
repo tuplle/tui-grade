@@ -10,6 +10,7 @@
   - [Assignments and scenarios](authoring-scenarios.md)
   - [Plugins](writing-plugins.md)
   - [Examples](examples.md)
+  - [JSON Schema](json-schema.md)
 
 - **Dashboard**
   - [Web UI](web-ui.md)
@@ -17,11 +18,7 @@
 
 - **Operations**
   - [CI grading](ci.md)
-  - [Publishing](publishing.md)
 
-- **Project**
-  - [Architecture](architecture.md)
-  - [Development](development.md)
-  - [Contributing](contributing.md)
+- **Help**
   - [Troubleshooting](troubleshooting.md)
   - [License](license.md)

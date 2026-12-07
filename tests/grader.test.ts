@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import { parse } from 'yaml';
 import { z } from 'zod';
 import { loadAssignment } from '../src/core/assignment.ts';
 import { liveTempDirList } from '../src/core/workspace.ts';
@@ -92,6 +93,27 @@ describe('createGrader', () => {
       if (e.kind === 'step') expect(schema.$defs['step']?.properties).toHaveProperty(e.name);
     }
     expect(JSON.parse(JSON.stringify(schema))).toEqual(schema);
+  });
+
+  it('schemas splits the vocabulary in two: assignment.yaml with a build per builder, and a scenario file', async () => {
+    const { assignment, scenario } = (await createGrader({}).schemas()) as {
+      assignment: { $schema: string; properties: { build: { anyOf: { properties: { type: { const: string } } }[] } } };
+      scenario: { type: string; $defs: Record<string, unknown> };
+    };
+    expect(assignment.properties.build.anyOf.map((b) => b.properties.type.const).sort()).toEqual(['cmake', 'custom', 'gcc']);
+    expect(scenario.type).toBe('array');
+    expect(Object.keys(scenario.$defs).sort()).toEqual(['check', 'scenario', 'step']);
+
+    // the published schemas accept the shipped examples and reject a wrong builder option
+    const accepts = z.fromJSONSchema(assignment as never);
+    const exampleDir = (name: string): string => new URL(`../examples/${name}`, import.meta.url).pathname;
+    for (const name of ['hello', 'repl', 'wordcount', 'plugin']) {
+      const raw = parse(await readFile(join(exampleDir(name), 'assignment.yaml'), 'utf8'));
+      expect(accepts.safeParse(raw).success).toBe(true);
+    }
+    const minimal = (build: object): object => ({ name: 'x', max_points: 1, project_root_marker: 'a.c', build });
+    expect(accepts.safeParse(minimal({ type: 'gcc', sources: ['a.c'], output: 'a' })).success).toBe(true);
+    expect(accepts.safeParse(minimal({ type: 'gcc', sources: ['a.c'], output: 'a', bogus: 1 })).success).toBe(false);
   });
 
   it('run grades with the options and honours extra plugins', async () => {

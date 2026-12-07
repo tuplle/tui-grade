@@ -73,7 +73,7 @@
     "check": "pnpm typecheck && pnpm test",
     "verify": "pnpm check && pnpm build",
     "bundle": "node scripts/make-bundle.mjs",
-    "docs": "npx serve docs",
+    "docs": "node scripts/build-schemas.mjs && npx serve docs",
     "clean": "node scripts/clean.mjs",
     "publish:dry": "pnpm publish --dry-run --no-git-checks",
     "prepublishOnly": "pnpm build"

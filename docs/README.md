@@ -73,13 +73,10 @@ required.
 - [Assignments and scenarios](authoring-scenarios.md) — the YAML language.
 - [Plugins](writing-plugins.md) — the plugin API, hooks and script modules.
 - [Examples](examples.md) — the four small example assignments.
+- [JSON Schema](json-schema.md) — editor completion and validation for `assignment.yaml` and scenario files.
 - [Web UI](web-ui.md) — the localhost teacher dashboard.
 - [Security and limits](security-and-limits.md) — what the tool does and does not contain.
 - [CI grading](ci.md) — a sample GitHub Actions workflow.
-- [Publishing](publishing.md) — npm and standalone release artifacts.
-- [Architecture](architecture.md) — how the engine, plugins and dashboard fit together.
-- [Development](development.md) — build, test and documentation workflow.
-- [Contributing](contributing.md) — setup, tests, style and pull requests.
 - [Troubleshooting](troubleshooting.md) — common setup and runtime problems.
 
 ## Security warning

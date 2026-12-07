@@ -138,11 +138,13 @@ tui-grade describe examples/hello
 tui-grade describe examples/hello --json
 ```
 
-`schema` prints a JSON Schema for editors and AI agents:
+`schema` prints a JSON Schema for editors and AI agents, including the plugins of the assignment you name:
 
 ```bash
 tui-grade schema examples/hello
 ```
+
+The schemas of the built-in vocabulary are also published at fixed URLs; see [JSON Schema](json-schema.md).
 
 ## `serve`
 

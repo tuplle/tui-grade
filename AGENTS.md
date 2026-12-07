@@ -36,7 +36,7 @@ pnpm build:web                                # only the dashboard assets
 pnpm build && pnpm bundle                     # bundle/ + platform tarball
 pnpm pack                                     # npm tarball (dist + package metadata)
 pnpm publish --dry-run --no-git-checks         # publish dry run; use pnpm, not npm
-pnpm docs                                     # Docsify docs at http://localhost:3000
+pnpm docs                                     # JSON Schemas + Docsify docs at http://localhost:3000
 ```
 
 CI order is `install --frozen-lockfile` → `typecheck` → `test` → `build`. Do not reorder it.
@@ -103,15 +103,17 @@ CI order is `install --frozen-lockfile` → `typecheck` → `test` → `build`. 
 - Publishing uses `pnpm publish` (npm commands hit `devEngines`). The npm tarball comes from `pnpm pack`; the
   standalone tarball comes from `scripts/make-bundle.mjs`. Releases publish from the tag workflow with npm trusted
   publishing (OIDC, no `NPM_TOKEN`); the first version must be published by hand because npm requires an existing
-  package before a trusted publisher can be configured. See `docs/publishing.md`.
+  package before a trusted publisher can be configured. See `maintainers/publishing.md`.
 
 ## Docs
 
 - `README.md` for users and CLI; `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` and `CHANGELOG.md` for project
-  process; `docs/authoring-scenarios.md`, `docs/writing-plugins.md`, `docs/web-ui.md`, `docs/publishing.md`,
-  `docs/security-and-limits.md` for deep behavior. Keep them in sync when behavior changes.
+  process; `docs/authoring-scenarios.md`, `docs/writing-plugins.md`, `docs/web-ui.md`,
+  `docs/security-and-limits.md` for deep behavior. Keep them in sync when behavior changes. `maintainers/`
+  (architecture, development, publishing) is for people who work on the tool and is not published.
 - The public docs site is Docsify v5 in `docs/` (`index.html`, `_sidebar.md`, `_coverpage.md`, `.nojekyll`).
   `docs/_media/theme.css` overrides the theme variables: dark by default with the logo's green as `--theme-color`.
-  `.github/workflows/pages.yml` deploys `docs/` to GitHub Pages.
+  `.github/workflows/pages.yml` generates `docs/schema/{assignment,scenario}.json` (`scripts/build-schemas.mjs`, gitignored,
+  fixed URLs under `https://tuplle.github.io/tui-grade/schema/`) and deploys `docs/` to GitHub Pages.
 - Internal Superpowers design/plan notes always live in `.superpowers/`, which is gitignored and never published.
 - `graphify-out/` is a generated graph; do not edit or stage it.

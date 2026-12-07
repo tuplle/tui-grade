@@ -23,7 +23,7 @@ Until a release is on the npm registry, use:
 - `node dist/cli/main.js` from a source checkout after `pnpm build`, or
 - the standalone release tarball from GitHub.
 
-See [Publishing](publishing.md).
+See the [releases on GitHub](https://github.com/tuplle/tui-grade/releases).
 
 ## `ERR_PNPM_IGNORED_BUILDS`
 
@@ -36,7 +36,6 @@ allowBuilds:
   koffi: false # or true
 ```
 
-In this repository, `@parcel/watcher`, `esbuild` and `koffi` are approved.
 
 ## `node: command not found` or an unsupported Node version
 
@@ -123,18 +122,6 @@ and may leave temporary directories.
 
 The built-in ZIP reporter excludes it. If a custom reporter or manual packaging includes it, fix that reporter. The file
 contains hidden-check details and must stay teacher-only.
-
-## Publishing fails with `EBADDEVENGINES`
-
-Use `pnpm publish`, not `npm publish`. The package declares `devEngines.packageManager: pnpm`; npm commands stop inside
-this repository.
-
-## Publishing fails with an authentication error
-
-Releases use npm trusted publishing. Check that npmjs.com lists `tuplle/tui-grade` and `.github/workflows/release.yml`
-as a trusted publisher with **Allow npm publish**, and that the package already exists on npm. The workflow grants
-`id-token: write`; there is no `NPM_TOKEN` secret. An `ENEEDAUTH` error usually means the repository, workflow
-filename or allowed action does not match the npm configuration. See [Publishing](publishing.md).
 
 ## Still stuck?
 

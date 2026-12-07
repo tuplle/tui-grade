@@ -105,3 +105,17 @@ Provenance and the SLSA attestation are generated automatically by trusted publi
   Windows. Requires Node 26 only.
 - **Source checkout:** `pnpm install && pnpm build`, then `node dist/cli/main.js` (or `node src/cli/main.ts` for the CLI
   from source; the web UI needs `pnpm build:web` or `pnpm build`). The npm package supports Linux, macOS and Windows x64.
+
+## Troubleshooting
+
+### Publishing fails with `EBADDEVENGINES`
+
+Use `pnpm publish`, not `npm publish`. The package declares `devEngines.packageManager: pnpm`; npm commands stop inside
+this repository.
+
+### Publishing fails with an authentication error
+
+Releases use npm trusted publishing. Check that npmjs.com lists `tuplle/tui-grade` and `.github/workflows/release.yml`
+as a trusted publisher with **Allow npm publish**, and that the package already exists on npm. The workflow grants
+`id-token: write`; there is no `NPM_TOKEN` secret. An `ENEEDAUTH` error usually means the repository, workflow
+filename or allowed action does not match the npm configuration.

@@ -312,7 +312,8 @@ The documentation site is built with Docsify v5 and hosted on GitHub Pages:
 - [docs/authoring-scenarios.md](docs/authoring-scenarios.md): `assignment.yaml`, scenarios, steps, checks, groups, hidden checks.
 - [docs/writing-plugins.md](docs/writing-plugins.md): the plugin API, hooks, examples and testing.
 - [docs/web-ui.md](docs/web-ui.md): the localhost dashboard, manual points and themes.
-- [docs/publishing.md](docs/publishing.md): npm tarball, standalone bundle and release workflow.
+- [docs/json-schema.md](docs/json-schema.md): JSON Schemas for editor completion in `assignment.yaml` and scenario files.
+- [maintainers/](maintainers/): architecture, development and release notes for people who work on `tui-grade` itself.
 - [docs/security-and-limits.md](docs/security-and-limits.md): what the tool does and does not protect against.
 - [docs/ci-grading-example.yml](docs/ci-grading-example.yml): a sample GitHub Actions workflow for grading.
 

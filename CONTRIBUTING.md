@@ -80,10 +80,11 @@ Prefer a focused test file while iterating, then run `pnpm check` before opening
 
 ## Documentation
 
-The public documentation is a Docsify v5 site in `docs/`.
+The public documentation is a Docsify v5 site in `docs/`, for teachers and plugin authors. Notes for people who work on
+`tui-grade` itself are in `maintainers/` and are not published.
 
 ```bash
-npx serve docs
+pnpm docs   # generates docs/schema/ (the JSON Schemas), then serves docs/
 ```
 
 Docsify loads Markdown over HTTP, so do not open `docs/index.html` as a `file://` URL. Add a page to `docs/_sidebar.md`
@@ -100,7 +101,7 @@ when you add user-facing documentation. Update `README.md`, `docs/`, and `AGENTS
 ## Releases
 
 Maintainers publish from a `v*` tag using `pnpm publish` and the standalone bundle. See
-[docs/publishing.md](docs/publishing.md). npm commands stop with `EBADDEVENGINES` inside this repository because the
+[maintainers/publishing.md](maintainers/publishing.md). npm commands stop with `EBADDEVENGINES` inside this repository because the
 project uses pnpm.
 
 ## License
