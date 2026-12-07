@@ -41,12 +41,38 @@ describe('assignment config schema', () => {
         build_timeout_sec: 120,
         run_timeout_sec: 10,
         output_limit_bytes: 1_048_576,
+        screen_scrollback_lines: 50_000,
         unzip_max_bytes: 524_288_000,
         unzip_max_files: 20_000,
       },
     });
     expect(loaded.config.limits.run_timeout_sec).toBe(10);
     expect(loaded.config.locale).toBe('en');
+  });
+
+  it('defaults sit below assignment.yaml: they fill only what the assignment does not say', async () => {
+    await withTempDir(async (dir) => {
+      await write(dir, {
+        'assignment.yaml': `${CONFIG}limits: { run_timeout_sec: 5 }\n`,
+        'scenarios/s.yaml': SCENARIO,
+      });
+      const defaults = { locale: 'sk' as const, limits: { run_timeout_sec: 20, output_limit_bytes: 4096 } };
+      const loaded = await loadAssignment(dir, { extraPlugins: [stubPlugin], defaults });
+      expect(loaded.config.locale).toBe('sk'); // the assignment has no locale
+      expect(loaded.config.limits.run_timeout_sec).toBe(5); // the assignment says so
+      expect(loaded.config.limits.output_limit_bytes).toBe(4096); // from the defaults
+      expect(loaded.config.limits.build_timeout_sec).toBe(120); // built-in
+
+      await write(dir, { 'assignment.yaml': `${CONFIG}locale: en\n` });
+      const explicit = await loadAssignment(dir, { extraPlugins: [stubPlugin], defaults });
+      expect(explicit.config.locale).toBe('en');
+    });
+  });
+
+  it('the schema without defaults still uses the built-in values', () => {
+    const parsed = assignmentConfigSchema().parse({ name: 'T', max_points: 1, build: { type: 'x' }, project_root_marker: 'm' });
+    expect(parsed.locale).toBe('en');
+    expect(parsed.limits.run_timeout_sec).toBe(10);
   });
 
   it('requires the root marker and rejects unknown keys and bad regular expressions', () => {

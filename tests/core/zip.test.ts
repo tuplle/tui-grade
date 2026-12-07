@@ -15,6 +15,14 @@ async function writeZip(dir: string, name: string, data: Buffer): Promise<string
 }
 
 describe('extractZipSafe', () => {
+  it('refuses an archive file larger than maxBytes without reading it into memory', async () => {
+    await withTempDir(async (dir) => {
+      const zip = await writeZip(dir, 'huge.zip', Buffer.alloc(LIMITS.maxBytes + 1));
+      await expect(extractZipSafe(zip, join(dir, 'dest'), LIMITS)).rejects.toThrow(/archive file is larger than maxBytes/);
+      expect(existsSync(join(dir, 'dest'))).toBe(false);
+    });
+  });
+
   it('extracts a normal ZIP', async () => {
     await withTempDir(async (dir) => {
       const zip = await writeZip(

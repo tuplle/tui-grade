@@ -7,16 +7,18 @@ import { createApiRouter } from './routes.ts';
 import { RunManager } from './run-manager.ts';
 
 export interface AppDeps {
-  resultsRoot: string;
   manager: RunManager;
   shutdown(): void;
   initial?: { assignmentDir?: string; inputPath?: string };
+  resultsRootFromFlag?: boolean;
 }
 
 export interface StartServerOptions {
   resultsRoot: string;
   port?: number;
   initial?: { assignmentDir?: string; inputPath?: string };
+  /** The folder came from `--results-root` (the dashboard tells the teacher a stored folder applies without the flag). */
+  resultsRootFromFlag?: boolean;
 }
 
 export interface StartedServer {
@@ -58,10 +60,10 @@ export async function startServer(options: StartServerOptions): Promise<StartedS
   const manager = new RunManager(options.resultsRoot);
   let closeServer: () => void = () => {};
   const app = createApp({
-    resultsRoot: manager.resultsRoot,
     manager,
     shutdown: () => closeServer(),
     ...(options.initial === undefined ? {} : { initial: options.initial }),
+    ...(options.resultsRootFromFlag === true ? { resultsRootFromFlag: true } : {}),
   });
   const server = app.listen(port, '127.0.0.1');
   await new Promise<void>((resolve, reject) => {

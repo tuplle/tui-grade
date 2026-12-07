@@ -3,7 +3,8 @@ import { readdir, stat } from 'node:fs/promises';
 import { resolveUserPath } from '../core/paths.ts';
 import { HttpError } from './http-error.ts';
 
-export type BrowseMode = 'assignment' | 'submissions';
+/** `assignment` and `dir` list folders; `submissions` also `.zip` files; `file` also YAML files (manual points). */
+export type BrowseMode = 'assignment' | 'dir' | 'submissions' | 'file';
 
 export interface BrowseEntry {
   name: string;
@@ -27,7 +28,10 @@ export async function browse(path: string | undefined, mode: BrowseMode): Promis
     if (entry.name.startsWith('.') || !entry.isDirectory() && !entry.isFile()) continue;
     if (entry.isDirectory()) {
       entries.push({ name: entry.name, path: join(target, entry.name), kind: 'dir' });
-    } else if (mode === 'submissions' && entry.name.toLowerCase().endsWith('.zip')) {
+    } else if (
+      (mode === 'submissions' && entry.name.toLowerCase().endsWith('.zip')) ||
+      (mode === 'file' && /\.ya?ml$/i.test(entry.name))
+    ) {
       entries.push({ name: entry.name, path: join(target, entry.name), kind: 'file' });
     }
     if (entries.length >= 1000) break;

@@ -164,6 +164,30 @@ describe('session step', () => {
     });
   });
 
+  it('records the whole screen of a long output by default', async () => {
+    await withHarness('seq 1 12000; echo THE-END', async ({ ctx, run }) => {
+      const r = await run(step('session', { timeout: 20 }));
+      expect(r.ok).toBe(true);
+      const lines = (ctx.lastSession?.screen ?? '').split('\n');
+      expect(lines[0]).toBe('1');
+      expect(lines.at(-1)).toBe('THE-END');
+    });
+  }, 40_000);
+
+  it('limits.screenScrollbackLines bounds the recorded screen and keeps its end', async () => {
+    await withHarness(
+      'seq 1 3000; echo THE-END',
+      async ({ ctx, run }) => {
+        expect((await run(step('session', { timeout: 10 }))).ok).toBe(true);
+        const lines = (ctx.lastSession?.screen ?? '').split('\n');
+        expect(lines.at(-1)).toBe('THE-END');
+        expect(lines).not.toContain('1');
+        expect(lines.length).toBeLessThan(400);
+      },
+      { limits: { runTimeoutMs: 10_000, outputLimitBytes: 1024 * 1024, screenScrollbackLines: 200 } },
+    );
+  }, 20_000);
+
   it('fails with build_failed when there is no binary', async () => {
     await withHarness(
       'true',

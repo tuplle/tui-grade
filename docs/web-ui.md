@@ -21,16 +21,47 @@ The CLI is unchanged and remains the canonical grading path. Every command in th
 
 ## What the dashboard does
 
-- Pick an assignment folder and a submissions folder or `.zip`.
-- Validate an assignment before any build or student program starts.
-- Run a batch and watch student/scenario progress live.
+- Pick an assignment folder and a submissions folder or `.zip` (the last ones used are remembered).
+- Validate an assignment before any build or student program starts; see its scenarios (`check --list`) and the limits
+  it will run with.
+- Run a batch and watch student/scenario progress live. **Advanced** offers every option of `tui-grade run`: scenario
+  ids (`--only`), report locale, keep work directories (default / yes / no), fail-under threshold (a number or `none`),
+  a manual points file and the four limits (`--limit`).
 - Stop the active run. The dashboard sends an IPC stop message to the child `tui-grade run` process (with `SIGTERM` as
   the fallback), so the normal cleanup and process-tree kill path is used on every platform.
 - Inspect the class table and each student's groups, scenarios, checks, build log, run logs, screens and warnings.
+  Students below the fail-under threshold are flagged.
 - Download `summary.csv` and each student's ZIP.
-- Enter manual points for manual groups and re-score without rebuilding or rerunning student code.
-- Open earlier runs from the results root.
-- Switch between System, Light and Dark themes. The choice is stored in the browser and applied before first paint.
+- Enter manual points for manual groups and re-score without rebuilding or rerunning student code. **Rescore** on a
+  finished run is `tui-grade rescore`: another report locale and/or a manual points file.
+- Open earlier runs from the results folder.
+- **Reference** shows what `tui-grade describe` prints (steps, checks, builders, reporters, scorers, parameters,
+  examples; name an assignment to include its plugins) and downloads the JSON Schema (`tui-grade schema`).
+- **Settings** edits the stored settings (below).
+- Switch between Auto, Light and Dark themes.
+
+Everything the CLI can do, the dashboard can do. Server-process options are the exception: `--port` and `--no-open`
+only make sense when the server starts, and `--events` is the internal progress stream the dashboard reads.
+
+## Settings
+
+The **Settings** page edits `settings.json` in the data directory, the same file `tui-grade settings` and the CLI use:
+report locale, results folder, keep work directories, fail-under threshold, theme and the limits (`build_timeout_sec`,
+`run_timeout_sec`, `output_limit_bytes`, `screen_scrollback_lines`; each with its upper bound). An empty field means
+"not set", so the built-in value applies. **Reset to built-in values** deletes the file.
+
+Precedence: a value in the run form or on the command line > `assignment.yaml` (where it says something) > stored
+setting > built-in value. The run form leaves empty fields out, and the child `tui-grade run` process reads the stored
+settings itself, so the dashboard and the command line always agree.
+
+- The **results folder** changes immediately (History reads the new folder) and is created when missing. It cannot be
+  changed while a run is in progress (`409`). `settings.json` itself always stays in the default data directory, so it
+  can be found again. A server started with `--results-root` still honours the folder you choose here; the flag wins the
+  next time it is used.
+- The last assignment and submissions paths are saved when you validate or start a run, and can be forgotten.
+- A corrupt file or an invalid value is shown as a warning and ignored; grading is never blocked by it.
+- API: `GET`, `PUT` (a patch; `null` removes a key) and `DELETE` on `/api/settings`. Writes use the same
+  same-origin and `X-TUI-Grade` checks as every other write.
 
 ## Run isolation
 
@@ -38,12 +69,13 @@ Each run is a separate child process:
 
 ```
 tui-grade serve
-  └── node dist/cli/main.js run <assignment> <submissions> --out <run> --events
+  └── node dist/cli/main.js run <assignment> <submissions> --out <run> --events [--fail-under N] [--limit k=v] ...
 ```
 
 The child writes the normal result files and a machine-readable event stream. The server reads that stream for progress
 and serves the resulting files. A grading crash therefore fails that run, not the dashboard. One run is active at a time;
-a second start returns `409`.
+a second start returns `409`. Exit code 2 of the child (`--fail-under` not met) is a finished run, not a failure: the
+run is `done` and lists the students below the threshold.
 
 ## Teacher-only files
 
@@ -76,9 +108,9 @@ disposable container or VM for real submissions, as described in
 
 ## Themes
 
-The default is the operating system preference. The header switch offers **Auto**, **Light** and **Dark**; the value
-is stored in `localStorage` under `tui-grade-theme`. `theme.js` runs before the stylesheet paints, so a dark reload does
-not flash a light page.
+The default is the operating system preference. The header switch offers **Auto**, **Light** and **Dark**. The choice is
+stored in `settings.json`; the browser keeps a copy in `localStorage` under `tui-grade-theme` only so that `theme.js` can
+apply it before the stylesheet paints and a dark reload does not flash a light page.
 
 The UI is built from Alpine.js and Tailwind CSS. esbuild bundles Alpine into `app.js`; Tailwind compiles the CSS. No CDN
 or network access is needed at runtime. Alpine's standard build evaluates its directives with `Function()`, so the CSP

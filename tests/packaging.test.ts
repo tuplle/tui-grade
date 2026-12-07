@@ -100,9 +100,9 @@ describe('built package', () => {
 });
 
 describe('GitHub workflows', () => {
-  it('ci.yml runs the checks on push and pull requests', async () => {
+  it('ci.yml runs the checks on pull requests', async () => {
     const wf = await readYaml<Workflow>('.github/workflows/ci.yml');
-    expect(Object.keys(wf.on)).toEqual(expect.arrayContaining(['push', 'pull_request']));
+    expect(Object.keys(wf.on)).toEqual(['pull_request']);
     const uses = steps(wf).flatMap((s) => (s.uses === undefined ? [] : [s.uses]));
     expect(uses).toEqual(expect.arrayContaining([expect.stringMatching(/^actions\/checkout@v\d+$/), expect.stringMatching(/^pnpm\/action-setup@v\d+$/), expect.stringMatching(/^actions\/setup-node@v\d+$/)]));
     const node = steps(wf).find((s) => s.uses?.startsWith('actions/setup-node@'));

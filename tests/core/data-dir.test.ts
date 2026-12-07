@@ -30,7 +30,13 @@ describe('dataBaseDir', () => {
 
 describe('defaultDataDir', () => {
   it('returns a tui-grade child directory of the platform data directory', () => {
-    expect(defaultDataDir()).toBe(join(dataBaseDir(process.platform, process.env, homedir()), 'tui-grade'));
+    const previous = process.env['TUI_GRADE_DATA_DIR']; // the Jest setup points it to a temp dir
+    delete process.env['TUI_GRADE_DATA_DIR'];
+    try {
+      expect(defaultDataDir()).toBe(join(dataBaseDir(process.platform, process.env, homedir()), 'tui-grade'));
+    } finally {
+      if (previous !== undefined) process.env['TUI_GRADE_DATA_DIR'] = previous;
+    }
   });
 
   it('expands ~ in TUI_GRADE_DATA_DIR', () => {

@@ -1,9 +1,10 @@
 import { parseArgs } from 'node:util';
-import { defaultDataDir } from '../../core/data-dir.ts';
 import { resolveUserPath } from '../../core/paths.ts';
+import { resultsRootOf } from '../../core/settings.ts';
 import { openBrowser } from '../../web/open-browser.ts';
 import { startServer } from '../../web/server.ts';
 import { type Command, UsageError, USAGE } from '../common.ts';
+import { loadCliSettings } from '../run-settings.ts';
 
 export const serveCommand: Command = async (args, io) => {
   const { values } = parseArgs({
@@ -25,11 +26,14 @@ export const serveCommand: Command = async (args, io) => {
   const port = values.port === undefined ? 3333 : Number(values.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UsageError(`--port must be an integer between 0 and 65535`);
   const cwd = io.cwd ?? process.cwd();
-  const resultsRoot = resolveUserPath(values['results-root'] ?? defaultDataDir(), cwd);
+  // --results-root > the stored results folder > the data directory
+  const settings = await loadCliSettings(io);
+  const resultsRoot = resolveUserPath(values['results-root'] ?? resultsRootOf(settings), cwd);
 
   const server = await startServer({
     resultsRoot,
     port,
+    ...(values['results-root'] === undefined ? {} : { resultsRootFromFlag: true }),
     initial: {
       ...(values.assignment === undefined ? {} : { assignmentDir: resolveUserPath(values.assignment, cwd) }),
       ...(values.submissions === undefined ? {} : { inputPath: resolveUserPath(values.submissions, cwd) }),

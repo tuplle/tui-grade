@@ -51,11 +51,17 @@ references, missing fixtures and scripts, unknown groups) and never starts a stu
 | `template` | none | Directory (relative to the assignment) whose files are copied over the student's project before the build, for example a fixed `CMakeLists.txt`. |
 | `limits.build_timeout_sec` | `120` | Wall-clock limit of the build. |
 | `limits.run_timeout_sec` | `10` | Default limit of one `run` / `session`; a step can set its own `timeout`. |
-| `limits.output_limit_bytes` | `1048576` | Output cap per stream of a run or build; also the largest file a check reads. |
+| `limits.output_limit_bytes` | `1048576` | Output cap per stream of a run or build; also the largest file a check reads. A `run` keeps the **last** `output_limit_bytes` of a longer output (the program is not killed and the record is marked `truncated`), so checks see its newest output. A build that exceeds it still fails. |
+| `limits.screen_scrollback_lines` | `50000` | Rows of terminal scrollback a `session` keeps. Checks and `expect_screen` see the whole output up to this many rows; beyond that the **oldest** rows are dropped and the newest are kept. |
 | `limits.unzip_max_bytes` | `524288000` | Total unpacked size allowed for a `.zip` submission. |
 | `limits.unzip_max_files` | `20000` | Number of entries allowed in a `.zip` submission. |
 
 Unknown fields are errors, so typos are caught by `check`.
+
+**Where a `locale` or limit comes from.** What you write in `assignment.yaml` is respected. Where you leave a key out,
+the teacher's stored settings (`tui-grade settings`, the dashboard's Settings page) apply, and then the built-in value in
+the table. A command-line option (`--locale`, `--limit key=value`) or a field of the dashboard's run form beats the
+assignment for that run. The `unzip_*` limits cannot be set outside the assignment.
 
 ```yaml
 name: demo

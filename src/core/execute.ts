@@ -19,6 +19,7 @@ import type {
 } from './contracts.ts';
 import type { HookName, HookPayloads } from './hooks.ts';
 import { isShuttingDown } from './shutdown.ts';
+import { interpolate } from './template.ts';
 import { createTempDir, removeDir, safeJoin } from './workspace.ts';
 
 export interface ScenarioEnv {
@@ -30,7 +31,7 @@ export interface ScenarioEnv {
   locale: string;
   t: Translate;
   assignmentDir: string;
-  limits: { runTimeoutMs: number; outputLimitBytes: number };
+  limits: { runTimeoutMs: number; outputLimitBytes: number; screenScrollbackLines?: number };
   log(m: string): void;
 }
 
@@ -65,28 +66,11 @@ function describeIssues(error: { issues: Array<{ path: PropertyKey[]; message: s
     .join('; ');
 }
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> => {
-  if (typeof value !== 'object' || value === null) return false;
-  const proto = Object.getPrototypeOf(value);
-  return proto === Object.prototype || proto === null;
-};
-
-/** Deep `${name}` replacement in strings, arrays and plain objects; unknown names are left untouched. */
-function interpolateDeep(value: unknown, vars: Record<string, string | undefined>): unknown {
-  if (typeof value === 'string') {
-    return value.replace(/\$\{(\w+)\}/g, (whole, name: string) => (Object.hasOwn(vars, name) ? vars[name] : undefined) ?? whole);
-  }
-  if (Array.isArray(value)) return value.map((item) => interpolateDeep(item, vars));
-  if (isPlainObject(value)) {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, interpolateDeep(v, vars)]));
-  }
-  return value;
-}
-
 export async function createScenarioContext(env: ScenarioEnv, scenario: ScenarioIR): Promise<ScenarioContext> {
   const workdir = await createTempDir('tui-grade-scn-');
   const fixturesDir = join(env.assignmentDir, 'fixtures');
-  const vars = { binary: env.binaryPath, workdir, fixtures: fixturesDir };
+  // `binary` is undefined when the build failed: its placeholder is then left as it is.
+  const vars: Record<string, string> = { workdir, fixtures: fixturesDir, ...(env.binaryPath === undefined ? {} : { binary: env.binaryPath }) };
   const ctx: ScenarioContext = {
     app: env.app,
     locale: env.locale,
@@ -102,7 +86,7 @@ export async function createScenarioContext(env: ScenarioEnv, scenario: Scenario
     sessions: new Map<string, SessionRecord>(),
     limits: { ...env.limits },
     resolvePath: (rel) => safeJoin(workdir, rel),
-    interpolate: <T>(value: T): T => interpolateDeep(value, vars) as T,
+    interpolate: <T>(value: T): T => interpolate(value, vars, { keepUnknown: true }),
     log: (message) => env.log(message),
   };
   stateOf(ctx);

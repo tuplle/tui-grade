@@ -125,8 +125,10 @@ export async function findProjectRoot(dir: string, marker: string, maxDepth: num
   return null;
 }
 
-/** Prepares the work directory of one submission; never throws (problems become warnings, `root: null`). */
-async function prepare(sourcePath: string, kind: 'dir' | 'zip', cfg: AssignmentConfig): Promise<Submission> {
+/** A submission that is found and named, but not unpacked yet: nothing of it is on disk. */
+export type SubmissionSource = Pick<Submission, 'id' | 'displayName' | 'parts' | 'sourcePath' | 'kind' | 'warnings'>;
+
+function identify(sourcePath: string, kind: 'dir' | 'zip', cfg: AssignmentConfig): SubmissionSource {
   const name = basename(sourcePath);
   let parsed: ReturnType<typeof parseStudentId>;
   const warnings: string[] = [];
@@ -138,8 +140,14 @@ async function prepare(sourcePath: string, kind: 'dir' | 'zip', cfg: AssignmentC
     warnings.push(`cannot derive student id from "${stripControl(name)}": ${errorMessage(err)}`);
   }
   const { matched: _matched, ...ident } = parsed;
+  return { ...ident, sourcePath, kind, warnings };
+}
+
+/** Prepares the work directory of one submission; never throws (problems become warnings, `root: null`). */
+export async function prepareSubmission(source: SubmissionSource, cfg: AssignmentConfig): Promise<Submission> {
+  const { sourcePath, kind, warnings } = source;
   const workDir = await createTempDir('tui-grade-sub-');
-  const submission: Submission = { ...ident, sourcePath, kind, workDir, root: null, warnings };
+  const submission: Submission = { ...source, workDir, root: null, warnings };
 
   try {
     if (kind === 'zip') {
@@ -177,8 +185,8 @@ async function prepare(sourcePath: string, kind: 'dir' | 'zip', cfg: AssignmentC
 const errorMessage = (err: unknown): string => stripControl(err instanceof Error ? err.message : String(err));
 
 /** Gives duplicate ids a `-2`, `-3`, … suffix and warns on every submission involved. */
-function dedupeIds(subs: Submission[]): void {
-  const groups = new Map<string, Submission[]>();
+function dedupeIds(subs: SubmissionSource[]): void {
+  const groups = new Map<string, SubmissionSource[]>();
   for (const s of subs) groups.set(s.id, [...(groups.get(s.id) ?? []), s]);
   const taken = new Set(subs.map((s) => s.id));
   for (const [id, group] of groups) {
@@ -199,12 +207,13 @@ function dedupeIds(subs: Submission[]): void {
 }
 
 /**
- * Finds the submissions under `inputPath` and prepares a temp work directory for each. A `.zip` file, or a
- * directory that itself contains the project marker, is a single submission; otherwise every child directory
- * and `.zip` is one (dot-names, `__MACOSX`, `grading-results` and `*.csv` are ignored; symlinked children too).
+ * Finds and names the submissions under `inputPath`; nothing is copied or extracted (`prepareSubmission` does that,
+ * one submission at a time, so the disk never holds the whole class). A `.zip` file, or a directory that itself
+ * contains the project marker, is a single submission; otherwise every child directory and `.zip` is one
+ * (dot-names, `__MACOSX`, `grading-results` and `*.csv` are ignored; symlinked children too).
  * Throws only when `inputPath` itself is unusable.
  */
-export async function discoverSubmissions(inputPath: string, cfg: AssignmentConfig): Promise<Submission[]> {
+export async function listSubmissions(inputPath: string, cfg: AssignmentConfig): Promise<SubmissionSource[]> {
   const input = resolve(inputPath);
   const info = await stat(input).catch(() => null);
   if (!info) throw new Error(`input path does not exist: ${input}`);
@@ -230,8 +239,7 @@ export async function discoverSubmissions(inputPath: string, cfg: AssignmentConf
     throw new Error(`input path is neither a file nor a directory: ${input}`);
   }
 
-  const subs: Submission[] = [];
-  for (const { path, kind } of sources) subs.push(await prepare(path, kind, cfg));
+  const subs = sources.map(({ path, kind }) => identify(path, kind, cfg));
   dedupeIds(subs);
   return subs;
 }

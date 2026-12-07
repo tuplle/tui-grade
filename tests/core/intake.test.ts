@@ -5,12 +5,21 @@ import type { AssignmentConfig } from '../../src/core/contracts.ts';
 import {
   type Submission,
   cleanupSubmission,
-  discoverSubmissions,
   findProjectRoot,
+  listSubmissions,
   parseStudentId,
+  prepareSubmission,
 } from '../../src/core/intake.ts';
+import { liveTempDirList } from '../../src/core/workspace.ts';
 import { withTempDir } from '../helpers/tmp.ts';
 import { makeZip } from '../helpers/zip.ts';
+
+/** Finds and unpacks every submission at once (the run itself unpacks them one at a time). */
+async function discoverSubmissions(input: string, cfg: AssignmentConfig): Promise<Submission[]> {
+  const subs: Submission[] = [];
+  for (const source of await listSubmissions(input, cfg)) subs.push(await prepareSubmission(source, cfg));
+  return subs;
+}
 
 function makeConfig(over: Partial<AssignmentConfig> = {}): AssignmentConfig {
   return {
@@ -27,6 +36,7 @@ function makeConfig(over: Partial<AssignmentConfig> = {}): AssignmentConfig {
       build_timeout_sec: 120,
       run_timeout_sec: 10,
       output_limit_bytes: 1048576,
+      screen_scrollback_lines: 50_000,
       unzip_max_bytes: 1024 * 1024,
       unzip_max_files: 100,
     },
@@ -173,6 +183,19 @@ describe('parseStudentId', () => {
     expect(parseStudentId(`${long}.zip`, undefined).id).toBe('a'.repeat(100));
     expect(`${parseStudentId(`${long}.zip`, undefined).id}-results.zip`.length).toBeLessThan(255);
     expect(parseStudentId('x'.repeat(98) + 'é'.repeat(10), undefined).id).toHaveLength(100);
+  });
+});
+
+describe('listSubmissions', () => {
+  it('names and de-duplicates the submissions without creating any work directory', async () => {
+    await withTempDir(async (dir) => {
+      const input = join(dir, 'input');
+      await writeFiles(input, { 'alice/src/main.c': '', 'alice.zip': 'not read here', 'bob/src/main.c': '' });
+      const before = liveTempDirList().length;
+      const sources = await listSubmissions(input, makeConfig());
+      expect(sources.map((s) => s.id)).toEqual(['alice', 'alice-2', 'bob']);
+      expect(liveTempDirList()).toHaveLength(before);
+    });
   });
 });
 

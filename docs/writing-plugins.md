@@ -121,8 +121,10 @@ including through symlinks the student's program created.
 A step that **runs the student program** must set `produces: 'run'` (or `'session'`), and must register its record:
 `const id = ctx.currentStepId ?? ...; ctx.runs.set(id, record); ctx.lastRun = record;` (see `src/plugins/steps-basic`).
 Most plugins do not need this: they call the existing machinery. `runProcess({ command, args, cwd, stdin, timeoutMs,
-outputLimitBytes })` runs a program in its own process group with a minimal environment, a timeout and an output cap,
-and never rejects (`examples/sentinel/plugins/support.js` uses it to run the program as a *setup* action).
+outputLimitBytes, onOverflow })` runs a program in its own process group with a minimal environment, a timeout and an
+output cap, and never rejects. `onOverflow: 'kill'` (default) terminates the program at the cap and keeps the beginning
+of its output; `'keep-tail'` lets it run on (the timeout still bounds it) and keeps the last `outputLimitBytes`, which is
+what a step that is checked afterwards wants (the `run` step uses it) (`examples/sentinel/plugins/support.js` uses it to run the program as a *setup* action).
 
 ### A check
 

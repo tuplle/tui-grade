@@ -105,7 +105,8 @@ export interface ScenarioContext {
    * registered under (the step's `id` or an auto id `run-N` / `session-N`).
    */
   currentStepId?: string;
-  limits: { runTimeoutMs: number; outputLimitBytes: number };
+  /** `screenScrollbackLines`: rows of terminal scrollback a session keeps (the oldest are dropped; default 50 000). */
+  limits: { runTimeoutMs: number; outputLimitBytes: number; screenScrollbackLines?: number };
   resolvePath(rel: string): string; // inside workdir; throws on escape
   interpolate<T>(value: T): T; // replaces ${binary} ${workdir} ${fixtures} (matrix vars are already substituted at load)
   log(message: string): void;
@@ -239,9 +240,10 @@ export interface AssignmentConfig {
     build_timeout_sec: number;
     run_timeout_sec: number;
     output_limit_bytes: number;
+    screen_scrollback_lines: number;
     unzip_max_bytes: number;
     unzip_max_files: number;
-  }; // 120, 10, 1048576, 524288000, 20000
+  }; // 120, 10, 1048576, 50000, 524288000, 20000
 }
 
 // ---- Submission intake (Task 7) -----------------------------------------------------------

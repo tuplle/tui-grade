@@ -238,6 +238,20 @@ describe('run', () => {
     });
   });
 
+  it('keeps the end of an output above the limit, so text printed last is still checkable', async () => {
+    await withHarness(
+      'i=0; while [ $i -lt 3000 ]; do echo "noise $i"; i=$((i+1)); done; echo "RESULT: 42"',
+      async ({ ctx, run }) => {
+        const result = await run(step('run', { timeout: 5 }));
+        expect(result.ok).toBe(true);
+        expect(ctx.lastRun).toMatchObject({ exitCode: 0, timedOut: false, truncated: true });
+        expect(Buffer.byteLength(ctx.lastRun!.stdout)).toBeLessThanOrEqual(1024);
+        expect(ctx.lastRun!.stdout.endsWith('noise 2999\nRESULT: 42\n')).toBe(true);
+      },
+      { limits: { runTimeoutMs: 10_000, outputLimitBytes: 1024 } },
+    );
+  });
+
   it('timeout (seconds) overrides the default limit and the step still succeeds', async () => {
     await withHarness('sleep 30', async ({ ctx, run }) => {
       const result = await run(step('run', { timeout: 0.3 }));

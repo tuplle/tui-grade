@@ -161,6 +161,73 @@ describe('runProcess', () => {
     });
   });
 
+  describe('onOverflow: keep-tail', () => {
+    const tail = (cwd: string, script: string, cap: number): ReturnType<typeof runProcess> =>
+      runProcess({ ...base(cwd), outputLimitBytes: cap, onOverflow: 'keep-tail', command: process.execPath, args: ['-e', script] });
+
+    it('keeps the end of a long output and lets the program finish', async () => {
+      await withTempDir(async (cwd) => {
+        const r = await tail(cwd, "for (let i = 1; i <= 20000; i++) console.log('line ' + i); console.log('THE END');", 10_000);
+        expect(r.truncated).toBe(true);
+        expect(r.exitCode).toBe(0);
+        expect(r.timedOut).toBe(false);
+        expect(Buffer.byteLength(r.stdout)).toBeLessThanOrEqual(10_000);
+        expect(r.stdout.endsWith('line 20000\nTHE END\n')).toBe(true);
+      });
+    });
+
+    it('starts the kept output at a line boundary', async () => {
+      await withTempDir(async (cwd) => {
+        const r = await tail(cwd, "for (let i = 1; i <= 5000; i++) console.log('row-' + i);", 1000);
+        expect(r.truncated).toBe(true);
+        expect(r.stdout.startsWith('row-')).toBe(true);
+        for (const line of r.stdout.trimEnd().split('\n')) expect(line).toMatch(/^row-\d+$/);
+      });
+    });
+
+    it('keeps the end of stderr as well', async () => {
+      await withTempDir(async (cwd) => {
+        const r = await tail(cwd, "for (let i = 1; i <= 5000; i++) console.error('err ' + i);", 2000);
+        expect(r.truncated).toBe(true);
+        expect(r.stderr.endsWith('err 5000\n')).toBe(true);
+        expect(Buffer.byteLength(r.stderr)).toBeLessThanOrEqual(2000);
+      });
+    });
+
+    it('does not cut inside a multi-byte character when the output has no line breaks', async () => {
+      await withTempDir(async (cwd) => {
+        const r = await tail(cwd, "process.stdout.write('š'.repeat(5000) + 'KONIEC');", 1001);
+        expect(r.truncated).toBe(true);
+        expect(r.stdout).not.toContain('�');
+        expect(r.stdout.endsWith('KONIEC')).toBe(true);
+      });
+    });
+
+    it('does not flag truncation when the output fits', async () => {
+      await withTempDir(async (cwd) => {
+        const r = await tail(cwd, "process.stdout.write('abcde');", 5);
+        expect(r.stdout).toBe('abcde');
+        expect(r.truncated).toBe(false);
+      });
+    });
+
+    it('stops endless output at the timeout, keeping its end and a bounded size', async () => {
+      await withTempDir(async (cwd) => {
+        const r = await runProcess({
+          ...base(cwd),
+          timeoutMs: 700,
+          outputLimitBytes: 10_000,
+          onOverflow: 'keep-tail',
+          command: 'yes',
+          args: [],
+        });
+        expect(r.timedOut).toBe(true);
+        expect(r.truncated).toBe(true);
+        expect(Buffer.byteLength(r.stdout)).toBeLessThanOrEqual(10_000);
+      });
+    }, 15_000);
+  });
+
   it('caps stderr independently', async () => {
     await withTempDir(async (cwd) => {
       const cap = 5_000;

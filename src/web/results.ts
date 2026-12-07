@@ -1,4 +1,4 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { access, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SubmissionResult } from '../core/contracts.ts';
 import { loadManualPoints } from '../core/manual.ts';
@@ -28,6 +28,8 @@ export interface RunHeader {
   manualFile?: string;
   completed: boolean;
   students: StudentRow[];
+  /** Number of students; the only thing a run list reads (its `students` is empty there). */
+  studentCount?: number;
 }
 
 export async function readStudentResult(outDir: string, studentId: string): Promise<SubmissionResult | null> {
@@ -43,10 +45,27 @@ export async function readStudentResult(outDir: string, studentId: string): Prom
   return null;
 }
 
-export async function listStudents(outDir: string): Promise<SubmissionResult[]> {
+/** Student folders with a result file, found without reading (parsing) the results. */
+export async function countStudents(outDir: string): Promise<number> {
+  const entries = await readdir(outDir, { withFileTypes: true }).catch(() => []);
+  let count = 0;
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !validId(entry.name)) continue;
+    for (const name of [FULL_RESULT_FILE, RESULT_FILE]) {
+      if (await access(join(outDir, entry.name, name)).then(() => true, () => false)) {
+        count += 1;
+        break;
+      }
+    }
+  }
+  return count;
+}
+
+export async function listStudents(outDir: string, max = Infinity): Promise<SubmissionResult[]> {
   const entries = await readdir(outDir, { withFileTypes: true }).catch(() => []);
   const results: SubmissionResult[] = [];
   for (const entry of entries) {
+    if (results.length >= max) break;
     if (!entry.isDirectory() || !validId(entry.name)) continue;
     const result = await readStudentResult(outDir, entry.name);
     if (result !== null) results.push(result);
@@ -64,10 +83,15 @@ export function rows(results: SubmissionResult[]): StudentRow[] {
   }));
 }
 
-export async function readHeader(outDir: string, id: string): Promise<RunHeader | null> {
+/**
+ * `light` is for lists: the students are only counted (`studentCount`), `students` stays empty. A run without
+ * `run.json` still needs one result to learn its assignment name.
+ */
+export async function readHeader(outDir: string, id: string, light = false): Promise<RunHeader | null> {
   const meta: RunMetadata | null = await readRunMetadata(outDir);
-  const results = await listStudents(outDir);
-  if (meta === null && results.length === 0) return null;
+  const results = await listStudents(outDir, light ? (meta === null ? 1 : 0) : Infinity);
+  const studentCount = light ? await countStudents(outDir) : results.length;
+  if (meta === null && studentCount === 0) return null;
   const first = results[0];
   return {
     id,
@@ -81,6 +105,7 @@ export async function readHeader(outDir: string, id: string): Promise<RunHeader 
       () => false,
     ),
     students: rows(results),
+    studentCount,
   };
 }
 
