@@ -23,9 +23,11 @@ and examples is generated from the code, so it is never out of date:
 tui-grade describe                        # the built-in preset, as text
 tui-grade describe my-assignment          # including the plugins of that assignment
 tui-grade describe my-assignment --json   # full JSON Schema of every parameter object
-tui-grade schema my-assignment            # JSON Schema of a scenario file (assignment.yaml under $defs)
+tui-grade schema my-assignment            # JSON Schema of a scenario file (assignment.yaml under $defs); see json-schema.md
 tui-grade check my-assignment --json      # { ok, issues: [{ path, message, severity }], scenarios }
 ```
+
+To get completion and validation in your editor, point it at the [published JSON Schemas](json-schema.md).
 
 For an AI agent writing scenarios the loop is: `describe --json` and `schema` to learn the vocabulary, write YAML, run
 `check --json` until `ok` is true (every issue carries a `file#/json/pointer` path), and only then `run`.

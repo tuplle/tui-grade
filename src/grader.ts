@@ -39,6 +39,8 @@ export interface Grader {
   inspect(): Promise<CheckReport>;
   describe(): Promise<DescribeEntry[]>;
   schema(): Promise<object>;
+  /** The same vocabulary as two schemas for editors: `assignment.yaml` and a scenario file (neither has an `$id`). */
+  schemas(): Promise<{ assignment: object; scenario: object }>;
   run(o: Omit<RunOptions, 'assignmentDir' | 'extraPlugins'>): ReturnType<typeof gradeAll>;
 }
 
@@ -52,6 +54,7 @@ export interface GraderOptions {
 
 const KINDS: Kind[] = ['step', 'check', 'builder', 'reporter', 'scorer'];
 const CONFIG_FILE = 'assignment.yaml';
+const DIALECT = 'https://json-schema.org/draft/2020-12/schema';
 
 /** `z.toJSONSchema` can reject exotic schemas; the description is more useful than a crash, so fall back to `{}`. */
 function jsonSchema(schema: z.ZodType | undefined): Record<string, unknown> {
@@ -67,6 +70,26 @@ function jsonSchema(schema: z.ZodType | undefined): Record<string, unknown> {
 function nested(schema: Record<string, unknown>): Record<string, unknown> {
   const { $schema: _dialect, ...rest } = schema;
   return rest;
+}
+
+/**
+ * `assignment.build` accepts any `type`; narrow it to one alternative per registered builder, so that an editor
+ * suggests that builder's options. A builder whose params could not be described keeps its options open.
+ */
+function withBuilders(assignment: Record<string, unknown>, entries: DescribeEntry[]): Record<string, unknown> {
+  const builders = entries.filter((e) => e.kind === 'builder');
+  const properties = assignment['properties'] as Record<string, Record<string, unknown>> | undefined;
+  if (builders.length === 0 || properties?.['build'] === undefined) return assignment;
+  const alternatives = builders.map((b) => {
+    const params = b.params as { properties?: Record<string, unknown>; required?: string[]; additionalProperties?: unknown };
+    return {
+      type: 'object',
+      properties: { type: { const: b.name }, ...params.properties },
+      required: ['type', ...(params.required ?? [])],
+      additionalProperties: params.additionalProperties ?? true,
+    };
+  });
+  return { ...assignment, properties: { ...properties, build: { anyOf: alternatives } } };
 }
 
 export function createGrader(opts: GraderOptions): Grader {
@@ -138,6 +161,7 @@ export function createGrader(opts: GraderOptions): Grader {
 
   async function schema(): Promise<object> {
     const entries = await describe();
+    const assignment = withBuilders(nested(jsonSchema(assignmentConfigSchema())), entries);
     const props = (kind: Kind): Record<string, unknown> =>
       Object.fromEntries(entries.filter((e) => e.kind === kind).map((e) => [e.name, annotate(e)]));
     const annotate = (e: DescribeEntry): Record<string, unknown> => ({
@@ -150,12 +174,12 @@ export function createGrader(opts: GraderOptions): Grader {
     const text = { anyOf: [{ type: 'string' }, { type: 'object', additionalProperties: { type: 'string' } }] };
 
     return {
-      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      $schema: DIALECT,
       title: 'tui-grade scenario file',
       type: 'array',
       items: ref('scenario'),
       $defs: {
-        assignment: nested(jsonSchema(assignmentConfigSchema())),
+        assignment,
         scenario: {
           type: 'object',
           additionalProperties: false,
@@ -204,6 +228,14 @@ export function createGrader(opts: GraderOptions): Grader {
     inspect,
     describe,
     schema,
+    async schemas() {
+      const { $defs, ...scenario } = (await schema()) as { $defs: Record<string, unknown> };
+      const { assignment, ...defs } = $defs;
+      return {
+        assignment: { $schema: DIALECT, title: 'tui-grade assignment.yaml', ...(assignment as object) },
+        scenario: { ...scenario, $defs: defs },
+      };
+    },
     run(o) {
       return gradeAll({ ...extra(), ...o, assignmentDir: requireDir(), ...(plugins.length === 0 ? {} : { extraPlugins: plugins }) });
     },

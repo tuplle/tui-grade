@@ -98,7 +98,7 @@ Every student program gets:
 - a process group; terminal sessions also get a process-tree kill.
 
 Paths inside work directories and project roots go through `safeJoin`/`ctx.resolvePath`, which rejects `..` and symlink
-escapes. The full security model and its limits are in [Security and limits](security-and-limits.md).
+escapes. The full security model and its limits are in [Security and limits](../docs/security-and-limits.md).
 
 ## Built-in plugins
 
@@ -159,7 +159,7 @@ Teacher-only data:
 - `results.full.json` keeps hidden-check details;
 - the student ZIP excludes `results.full.json`.
 
-See [Web UI](web-ui.md) for the API and security model.
+See [Web UI](../docs/web-ui.md) for the API and security model.
 
 ## Where to change what
 
@@ -177,5 +177,5 @@ See [Web UI](web-ui.md) for the API and security model.
 ## Next
 
 - [Development](development.md)
-- [Plugins](writing-plugins.md)
-- [CLI reference](cli.md)
+- [Plugins](../docs/writing-plugins.md)
+- [CLI reference](../docs/cli.md)

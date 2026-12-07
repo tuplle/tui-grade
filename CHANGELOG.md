@@ -14,6 +14,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- JSON Schemas of `assignment.yaml` and of scenario files at fixed URLs on GitHub Pages
+  (`https://tuplle.github.io/tui-grade/schema/assignment.json` and `.../scenario.json`), generated when the docs are
+  deployed, with a documentation page on using them in an editor. `Grader.schemas()` returns the same two schemas, and
+  in them `build` lists the options of each builder.
+
 - `limits.screen_scrollback_lines` (default `50000`) and `runProcess` option `onOverflow: 'kill' | 'keep-tail'`.
 - Persistent settings: `settings.json` in the data directory (next to the runs) holds the report locale, results folder,
   `keepWorkdirs`, `failUnder`, theme, remembered paths and the limits `build_timeout_sec`, `run_timeout_sec`,
@@ -29,6 +34,9 @@ All notable changes to this project are documented here. The format is based on
   assignment); the library never reads the settings file itself.
 
 ### Changed
+
+- The documentation site is for teachers and plugin authors. The architecture, development and publishing pages moved
+  to `maintainers/` and are no longer published; `CONTRIBUTING.md` is the contributing guide.
 
 - The examples are four small synthetic assignments (`hello`, `repl`, `wordcount`, `plugin`) of about 25 lines of C each,
   instead of the three copies of real student tasks (`mission`, `sentinel`, `vindex`). Each has a short README and a

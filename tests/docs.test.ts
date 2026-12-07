@@ -45,6 +45,28 @@ describe('Docsify documentation', () => {
     expect(theme).toContain('--color-bg:');
   });
 
+  it('documents users and plugin authors only: maintainer pages are not in the site', async () => {
+    const files = await readdir(docs);
+    for (const page of ['architecture.md', 'development.md', 'publishing.md', 'contributing.md']) expect(files).not.toContain(page);
+    const sidebar = await read('_sidebar.md');
+    expect(sidebar).toContain('json-schema.md');
+    for (const page of ['architecture', 'development', 'publishing', 'contributing']) expect(sidebar).not.toContain(`${page}.md`);
+    for (const page of ['architecture.md', 'development.md', 'publishing.md']) {
+      await expect(readFile(join(repo, 'maintainers', page))).resolves.toBeDefined();
+    }
+  });
+
+  it('publishes the JSON Schemas at fixed URLs built from the same code as `tui-grade schema`', async () => {
+    const workflow = await readFile(join(repo, '.github', 'workflows', 'pages.yml'), 'utf8');
+    expect(workflow.indexOf('node scripts/build-schemas.mjs')).toBeGreaterThan(-1);
+    expect(workflow.indexOf('node scripts/build-schemas.mjs')).toBeLessThan(workflow.indexOf('cp -R docs/. _site/'));
+    const page = await read('json-schema.md');
+    for (const name of ['assignment', 'scenario']) {
+      expect(page).toContain(`https://tuplle.github.io/tui-grade/schema/${name}.json`);
+    }
+    expect(await readFile(join(repo, 'scripts', 'build-schemas.mjs'), 'utf8')).toContain('https://tuplle.github.io/tui-grade/schema/');
+  });
+
   it('publishes the docs through GitHub Pages', async () => {
     const workflow = await readFile(join(repo, '.github', 'workflows', 'pages.yml'), 'utf8');
     expect(workflow).toContain('cp -R docs/. _site/');
