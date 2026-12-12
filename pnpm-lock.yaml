@@ -220,7 +220,7 @@ importers:
         version: 4.3.5
       tar:
         specifier: ^8.0.5
-        version: 8.0.5
+        version: 8.1.5
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -2393,8 +2393,8 @@ packages:
     resolution: {integrity: sha512-NHFiWnAbMJxNNpBwiO7jJVGDuqMxT9/oV8v57RR+fgBQShkJil5inGD8/xWy0hjLyHQyX1tu27QANhlz3KBqCg==}
     engines: {node: '>=6'}
 
-  tar@8.0.5:
-    resolution: {integrity: sha512-iYroSHv/iVs5Bfy7uXCZVTye64oecqEETP3jvxksDcJlf8E3hreHYyhT+Qu7b+JgniditLaQbk4ZujNAnPEX9w==}
+  tar@8.1.5:
+    resolution: {integrity: sha512-59kJNNa8gqGzB/R+qFijxZx6HY0ItDoEutkEG9BY00b4vbJ9F3QdP4jLg9LkP6sG0fPSBL9wVSCrEhFRHEbjaA==}
     engines: {node: '>=22'}
 
   test-exclude@7.0.2:
@@ -4706,7 +4706,7 @@ snapshots:
 
   tapable@2.3.4: {}
 
-  tar@8.0.5: {}
+  tar@8.1.5: {}
 
   test-exclude@7.0.2:
     dependencies:
